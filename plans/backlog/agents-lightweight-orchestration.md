@@ -1,6 +1,6 @@
 ---
 id: 4neaqoaq
-next_action: Approve or change what this plan proposes for the eight Mastra-era backlog plans, then run /plan-promote on this plan.
+next_action: Answer this plan's open questions (what happens to the eight Mastra-era backlog plans, and which cheap-model provider OpenCode uses first), then run /plan-promote on this plan.
 blocked_by: []
 depends_on: []
 related: []
@@ -15,19 +15,27 @@ worktree:
 research-bots runs its agents as folders of Markdown, sequenced by one Python script that calls
 whichever agent CLI is configured. This plan takes that design toward the owner's two goals:
 
-1. **Managing tailored agents:** add a runner for cheap models behind an OpenAI-compatible API.
+1. **Managing tailored agents:** run agents on the owner's Claude, ChatGPT and Google subscriptions
+   through each vendor's own CLI, add OpenCode for cheap pay-per-token models, and make every runner
+   report whether it is installed and what it can do.
 2. **Prioritizing research topics:** add an in-depth research step for a ranked topic, and check the
    ranking's numbers against its sources.
 
-Along the way it records the options compared, what the design cannot do yet and what would justify
-adding a framework, and what happens to the eight backlog plans written for Mastra.
+Before building on the video that inspired the folder design, the plan tests that video's claims on
+this repository and records which ones to adopt. It also records the options compared, what the
+design cannot do yet and what would justify adding a framework, and what happens to the eight
+backlog plans written for Mastra.
 
 ## Terms
 
 | Term | Meaning in this plan |
 | --- | --- |
 | Agent | A folder under `agents/` whose `AGENTS.md` holds one procedure, such as `extractor` or `prioritizer` |
-| Runner | One entry in `runners.json`: the command line that sends a prompt to an agent CLI (`claude`, `codex`) and reads its answer |
+| Runner | One entry in `runners.json`: the command lines that send a prompt to an agent CLI (today `claude` and `codex`) and read its answer |
+| Mode | Which template of a runner a command uses: `command` for scripted steps, `navigate` for `ask`, and the new `research` for deep dives |
+| Engine, workspace | The reusable code and default agents (engine) versus one user's goals, topics and findings (workspace). Splitting them is another plan's work |
+| RoboRepo | The owner's other project: shared agent configuration across coding tools. It describes each tool as a data file, which this plan borrows from |
+| OpenRouter, Nous Portal | Paid services that serve many models, including cheap open ones such as Nous Research's Hermes, billed per token |
 | Scripted step | `ingest` or `rank`: `bin/research` builds the prompt, runs the agent with no tools in an empty folder, checks the output and writes every file |
 | Navigation | `ask`: the agent CLI runs inside this folder with read-only tools, starts from the `AGENTS.md` map and opens what it needs |
 | Deep dive | The new step in this plan: research one ranked topic on the web and save checkable findings for it |
@@ -80,9 +88,13 @@ against the owner's goals:
 | What it is | Procedures in Markdown, one script, any CLI as runner | TypeScript agent framework with Studio UI | Graph-based workflow library with checkpoints | Agent harness built on LangGraph | Agent CLI, like Claude Code or Codex |
 | Cost to run one agent | 352-line script, no dependencies | About 215 lines of project glue and 355 MB of `node_modules`, for one agent with no tools (measured on the archived branch) | A Python or JS dependency plus graph code | A dependency plus configuration | A CLI install |
 | Agents as plain files | Yes | Instructions in Markdown, wiring in TypeScript | No, agents are code | Reads `AGENTS.md` memory files and skills folders (per its docs; not tried here) | Per-agent model and prompt in Markdown frontmatter |
-| Model and tool choice | Any CLI through `runners.json` | Many providers through its model router; one framework | Many providers; one framework | Many providers; one framework | Many providers, including OpenAI-compatible endpoints |
+| Model and tool choice | Any CLI through `runners.json` | Many providers through its model router; one framework | Many providers; one framework | Many providers; one framework | Many providers: ChatGPT and GitHub Copilot by subscription sign-in, OpenRouter and others by API key; not Claude subscriptions |
 | Resume, branching, tracing | None | Workflows, suspend/resume, Studio traces | Checkpoints, branches, loops | Planning, subagents, file system | Sessions; no workflow engine |
-| Role here | The design | None | Next step if resume or branching is ever needed | Likely first choice if a framework is needed, because existing `AGENTS.md` folders would carry over | A candidate runner for cheap models, not a replacement for the script |
+| Role here | The design | None | Next step if resume or branching is ever needed | Likely first choice if a framework is needed, because existing `AGENTS.md` folders would carry over | A runner for cheap pay-per-token models; not a replacement for the script or for the vendor CLIs |
+
+Frameworks call model APIs, which bill per token. The owner wants to use subscriptions, and a
+vendor's own CLI is the route each subscription supports, so CLIs as runners is also what keeps
+subscription use possible.
 
 Mastra was dropped because its cost bought features (Studio, workflows, memory) that a solo
 reviewer running short, reviewed steps does not use. Its plan is archived as
@@ -95,7 +107,7 @@ reviewer running short, reviewed steps does not use. Its plan is archived as
 | No resume inside a run: a failed step reruns from its start | Each step is one model call of minutes, and its inputs are files | A step that needs many sequential model calls, or runs unattended for an hour or more, where rerunning loses real work or money | Split the step into smaller scripted steps that each write a file; adopt a framework only if that fails |
 | No branching or loops decided by a model | The owner is the branch point: `accept` and the choice of topic to research | A workflow where the model must choose the next step, retry with state, or loop more than once per run | Deep Agents, which reads the existing `AGENTS.md` folders; LangGraph if an explicit graph is needed |
 | No parallel runs | Videos are ingested one at a time by hand | Batch ingest where serial time becomes the bottleneck | A thread pool in `bin/research`; no framework needed |
-| No cost or token tracking | Only runner and model are recorded per findings file | Bulk runs on paid cheap models where cost must be compared | Log token counts in the API runner (below) |
+| No cost or token tracking | Only runner and model are recorded per findings file | Bulk runs on paid cheap models where cost must be compared | Use OpenCode's `--format json` output, if it reports tokens, before adding anything |
 | Agents cannot call tools in scripted steps | By design: the script owns inputs and checks outputs | None; this is the point of scripted steps | Keep |
 
 `GOALS.md` lists "fully autonomous agents running without my review" as not a priority, so the
@@ -105,13 +117,18 @@ first two triggers are not expected soon. Do not add a framework in this plan.
 
 - The owner can research a ranked topic in depth with one command and get findings whose sources
   can be checked.
-- The owner can run scripted steps on a cheap model behind an OpenAI-compatible API, by adding a
-  runner entry rather than changing `bin/research`.
+- Every step runs on at least one of the owner's subscriptions (Claude, ChatGPT or Google) without a
+  vendor API key, and scripted steps can also run on a cheap pay-per-token model. A new runner gets
+  only the modes whose tool limits are confirmed.
+- `bin/research runners` shows, for each runner, whether its CLI is installed and which modes it
+  supports, before a run fails halfway.
+- Each claim from the folders video that bears on this repository has a recorded decision: adopt,
+  reject, or adopt after a test, with the test's result.
 - A ranking's "recurrence N videos" numbers are checked against its source links.
-- Everything this plan adds to the engine is reusable by anyone: no owner endpoint, key name, model
-  choice or research content in `bin/`, `agents/` or `runners.json`. Owner-specific settings live in
-  environment variables, and new findings go under `findings/`, which the engine/content split moves
-  to the private workspace.
+- Everything this plan adds to the engine is reusable by anyone: no owner account, key, model
+  choice or research content in `bin/`, `agents/` or `runners.json`. Sign-ins stay in each CLI,
+  keys stay in the owner's environment, and new findings go under `findings/`, which the
+  engine/content split moves to the private workspace.
 - `docs/development.md` records the choice of approach and the framework triggers above, so a later
   reader can tell when to revisit it.
 
@@ -122,9 +139,8 @@ first two triggers are not expected soon. Do not add a framework in this plan.
   research engine and keep research content in a private workspace" (`v0m2qogb`) covers the
   `--workspace` flag and the repository split. That plan is not yet in the plan store; add its id to
   this plan's `related` once it is saved.
-- Comparing runners' output quality. That moves to a rewritten
-  "Measure whether specialization improves research quality" (`2h8oxb99`); see Backlog plans.
 - Unattended or scheduled runs.
+- Calling Claude, OpenAI or Gemini APIs directly.
 
 ## Proposed design
 
@@ -135,9 +151,7 @@ flowchart LR
   R[TOPICS.md Ranked topic] -->|owner runs bin/research dive| S[bin/research]
   S -->|prompt: rules, researcher procedure, goals, topic, linked video findings| W[Runner in research mode, web tools only]
   W -->|returns findings text| S
-  S -->|checks each claim has a source URL and date; checks URLs resolve| C{Checks pass?}
-  C -->|passing: saves| O[findings/topics/slug.md]
-  C -->|failing: saves and prints warnings| E[findings/topics/slug.md with warnings]
+  S -->|checks sources and URLs, saves, prints any warnings| O[findings/topics/slug.md]
 ```
 
 - **New agent:** `agents/researcher/AGENTS.md`. Input: `GOALS.md`, the topic's name and question,
@@ -161,35 +175,42 @@ flowchart LR
 - **Human gate:** choosing which topic to dive into is the review point that "Coordinate two agents
   with an explicit review gate" (`y9gc5tc0`) described. `dive` never runs on its own after `rank`.
 
-### OpenAI-compatible API runner
+### Runners for subscriptions and cheap models
 
-Scripted steps need only "prompt on stdin, answer on stdout", which an HTTP endpoint can serve
-without an agent CLI.
+Each subscription is reached through the CLI its vendor supports, signed in by the owner. The
+engine stores only command templates; accounts and keys stay in each CLI or the owner's shell.
 
-- **New script:** `bin/llm-api`, standard-library Python. It reads the prompt on stdin, posts one
-  chat-completions request, and prints the answer. It takes the endpoint, key and model from the
-  environment (`LLM_API_BASE_URL`, `LLM_API_KEY`, `LLM_API_MODEL`), and a `--model` argument
-  overrides the model variable. It refuses with a clear message when a variable is missing, and
-  prints token counts to stderr when the response includes them.
-- **Runner entry:** the engine's `runners.json` ships one generic entry with a `command` template
-  only:
+| Runner | Models | Account | Status |
+| --- | --- | --- | --- |
+| `claude` | Claude | Claude Pro or Max sign-in; Anthropic's help pages say `claude -p` on a plan draws on plan limits | Exists |
+| `codex` | OpenAI | ChatGPT Plus or Pro sign-in | Exists |
+| `agy` (Antigravity CLI) | Gemini | Google account sign-in; Google moved Pro and Ultra subscribers here from Gemini CLI in June 2026 | New. Its docs list `-p` for a single headless prompt; whether a Pro subscription covers headless runs is not confirmed |
+| `opencode` | Cheap open models, such as Nous Hermes, through OpenRouter or the Nous Portal | API key for that provider, set in OpenCode, never in this repository | New |
 
-  ```json
-  "api": {
-    "command": ["{root}/bin/llm-api", "--model", "{model}"],
-    "models": { "default": "" }
-  }
-  ```
+OpenCode can also sign in with ChatGPT, but `codex` already covers that subscription. Anthropic does
+not allow other tools to use Claude subscriptions, so OpenCode cannot replace `claude`.
 
-  An empty model drops `--model`, as it does for other runners, so `LLM_API_MODEL` decides. Each
-  user, the owner included, sets the three variables in their own shell; no endpoint, key or model
-  choice is committed. A per-agent model, such as a cheaper one for `extractor`, goes in the
-  workspace's own `runners.json` once the engine/content split allows overrides. With no `navigate` or `research` template, `ask` and
-  `dive` refuse this runner; cheap-model navigation would come from adding OpenCode as a runner
-  later.
-- **One change to `bin/research`:** scripted steps run in an empty temporary folder, so a relative
-  `bin/llm-api` in a template would not be found. `resolve_command` gains a `{root}` placeholder,
-  filled with the repository root the way `{model}` and `{output_file}` are filled today.
+**Changes to `runners.json` and `bin/research`**, borrowing three habits from how RoboRepo describes
+harnesses as data:
+
+- **A `{prompt}` placeholder.** Today every runner reads the prompt on stdin. `opencode run` and
+  `agy -p` take the prompt as an argument, so a template may put `{prompt}` as one whole argument,
+  passed without a shell. Templates without it keep using stdin.
+- **A `check` command per runner**, such as `["opencode", "--version"]`. `bin/research runners`
+  runs each check and prints a table: runner, installed or missing, and which modes it has
+  templates for (`command`, `navigate`, `research`). A run with a missing CLI stops before any work
+  with the install hint. Sign-in cannot be checked this way; a signed-out CLI still fails at run
+  time with its own message.
+- **A fake third runner in the tests**, so nothing in `bin/research` assumes only Claude and Codex.
+
+**No tools in scripted steps.** Claude Code and Codex already run scripted steps with tools off.
+How to do the same for `opencode run` (an agent whose permissions deny every action, shipped with
+the engine and passed with `--agent`) and for `agy -p` is not yet confirmed; each new runner gets
+only the modes whose tool limits are confirmed.
+
+**Per-agent models.** `runners.json` already holds a model per agent within a runner. Which runner
+and model the owner prefers for each agent is the owner's choice, so it goes in the workspace's own
+`runners.json` once the engine/content split allows overrides.
 
 ### Ranking check
 
@@ -197,6 +218,25 @@ From "Find recurring themes and rank what to explore next" (`1rgsneor`), keep th
 model-based ranking lacks: a count the owner can trust without asking the model. After `rank`,
 `bin/research` counts the distinct video links in each ranked topic's `Sources:` line and warns when
 the `Why:` line's "recurrence N videos" differs.
+
+### Evaluate the folders video before adopting it
+
+The folder design drew on one video ("KLRIjQHptxo", findings in
+`findings/videos/KLRIjQHptxo.md`). Its claims are all unverified, and the speaker sells courses and
+a platform. Each claim that bears on this repository gets a test here, or a reason it needs none,
+and a recorded decision.
+
+| Claim from the video | What this repository shows today | Test | Decision rule |
+| --- | --- | --- | --- |
+| The harness injects `agents.md` or `claude.md` before the model is called | Claude Code is given `AGENTS.md` explicitly in its `navigate` template; Codex is expected to load `AGENTS.md` on its own, which is not yet confirmed | Per runner, ask in navigation mode for the map's first heading, without the explicit flag | Pass the map explicitly to any runner that does not load it on its own |
+| Keep the root file only a map; detailed prompts live elsewhere | `AGENTS.md` is a short table; tests check that its paths exist and that it stays within 40 lines | None needed; already the design | Adopt; keep the existing tests |
+| "You want the model to navigate the prompts" rather than being handed them | Only `ask` navigates; scripted steps hand the model its prompt | Run the extractor procedure through `ask` on the three cached transcripts, save the answers under `findings/evaluations/navigate/`, and quote-check them with `bin/research check-quotes` | Move a scripted step to navigation only if its quote pass rate is at least as high and it has no more format errors |
+| Models and vendors can be swapped and give "roughly the same" answers | Each findings file records runner and model | Run `ingest --out findings/evaluations/<runner>/` on the same three videos with each installed runner, leaving `findings/videos/` untouched; compare quote pass rate, overlap of claims and candidate topics, and time | Pick a default runner per agent from the results; record where runners differ |
+| More agents do not mean better outcomes | One agent per step, sequenced by the script | None; no measured problem calls for more agents | Adopt as the default; revisit only on a trigger above |
+| Teams can share the folder on a shared drive; connectors replace automations; no need for tools like Obsidian; the folder earned $753,000 and replaces most LMSs | Nothing | None | Reject: team sharing is not a goal in `GOALS.md`, connectors do not serve the goals, and the revenue and LMS figures are a seller's marketing, not evidence |
+
+Test outputs are research content, so they go under `findings/evaluations/`. Decisions go in this plan's
+Decision Log and, where they change how the engine works, in `docs/development.md`.
 
 ### Documentation of the choice
 
@@ -206,39 +246,54 @@ approach in two sentences and the trigger table from this plan. The options tabl
 ## Implementation checklist
 
 - [ ] Add the "Why no framework, and when to add one" section to `docs/development.md`.
+- [ ] Add the `{prompt}` placeholder, per-runner `check` commands and `bin/research runners`, with
+      tests that include a fake third runner.
+- [ ] Add an `opencode` runner: confirm how `opencode run` takes a long prompt and how an engine
+      agent turns all tools off, then add its `command` template.
+- [ ] Add an `agy` runner after the owner installs Antigravity CLI and signs in: confirm `agy -p`
+      works on the owner's Google subscription and how to turn tools off, then add its templates.
+- [ ] Add `ingest --out <folder>` and a `check-quotes <findings> <transcript>` command, so the
+      video-claim tests can write elsewhere and check navigation output the same way.
+- [ ] Run the video-claim tests in "Evaluate the folders video before adopting it" and record each
+      decision in the Decision Log.
 - [ ] Write `agents/researcher/AGENTS.md` and add the web-content rule to `agents/RULES.md`.
-- [ ] Add `research` templates for Claude Code and Codex to `runners.json`, after confirming Codex's
-      web search flag works with `codex exec`.
+- [ ] Add `research` templates to `runners.json` for each runner whose web tools can be enabled
+      alone, after confirming Codex's web search flag works with `codex exec`.
 - [ ] Add `bin/research dive` with the source and URL checks, and tests using the fake agent and a
       stubbed URL check.
-- [ ] Run one real dive on the top ranked topic with each runner, and keep both outputs.
-- [ ] Add the `{root}` placeholder to `resolve_command`, then `bin/llm-api` and an `api` runner
-      entry; test them against a local fake HTTP server.
-- [ ] Run one real `ingest` through the `api` runner on the owner's chosen endpoint.
+- [ ] Run one real dive on the top ranked topic with each runner that supports it, and keep the
+      outputs.
 - [ ] Add the recurrence check to `rank`, with a test.
-- [ ] Update `README.md` and the `AGENTS.md` map for `dive`, `findings/topics/`, and the `api`
-      runner.
+- [ ] Update `docs/development.md` for the `{prompt}` placeholder, `check` commands, the `research`
+      mode, and video-claim decisions that change how the engine works.
+- [ ] Update `README.md` and the `AGENTS.md` map for `dive`, `runners`, `findings/topics/`, and the
+      new runners.
 
 ## Validation
 
 | Check | How |
 | --- | --- |
+| A `{prompt}` template passes the prompt as one argument with no shell; other templates still use stdin | Unit tests with the fake agent |
+| `bin/research runners` reports installed, missing, and each runner's modes | Unit test with a fake third runner whose check succeeds and one whose check fails |
+| A run with a missing CLI stops before any work | Unit test |
+| No code path names only Claude and Codex | The fake third runner passes `ingest`, `rank` and `ask` tests |
 | `dive` refuses a topic not in Ranked, and a runner with no `research` template | Unit tests in `tests/test_research.py` |
 | `dive` writes `findings/topics/<slug>.md` with the runner header, and skips an existing file without `--refresh` | Unit test with the fake agent |
 | A claim with no source, or a URL that does not resolve, prints a warning | Unit test with a stubbed URL check; tests make no network calls |
-| `bin/llm-api` sends the prompt and model, reads endpoint, key and model from the environment, refuses when one is missing, and prints the answer | Unit test against a local `http.server` fake |
-| No owner-specific value is committed | The shipped `api` entry has no endpoint, key name or model; review of the diff |
-| The `api` runner works through `bin/research` | Unit test running `ingest` with an `api` entry pointed at the fake server |
+| `ingest --out` writes only to the given folder; `check-quotes` reports the same result as `ingest` for the same file | Unit tests |
+| The researcher's output format parses: claims with `Source:` and `Status:` lines | Unit test feeding the fake agent a sample in that format to `dive` |
+| The `AGENTS.md` map still points only to files that exist | The existing map test |
 | The recurrence check catches a wrong count | Unit test with a proposal whose `Why:` line disagrees with its sources |
+| No owner account, key or model choice is committed | Review of the `runners.json` diff |
 | Whole suite | `python3 -m unittest discover -s tests` passes |
-| Real behavior | Manual: one dive per runner and one `api` ingest, with outputs kept in `findings/` |
+| Real behavior | Manual: one `ingest` per runner, one dive per runner that supports it, and the video-claim tests, with outputs kept in `findings/` |
 
 ## Not tested
 
 - [ ] A real dive's claims are accurate and its verdict is useful. Needs a person: judging research
       quality against the owner's goals is human judgment.
-- [ ] The `api` runner works against the owner's real endpoint. Needs a person: it needs the owner's
-      API key, which an agent must not use.
+- [ ] The `agy` and `opencode` runners work on the owner's real accounts. Needs a person: they need
+      the owner's Google sign-in and provider API key, which an agent must not use.
 
 ## Backlog plans
 
@@ -254,41 +309,46 @@ approval; nothing has been archived or edited:
 | Compare technologies using current primary sources (`pkxml601`) | Nothing; no agent has web access | Archive, merged into this plan's deep dive |
 | Coordinate two agents with an explicit review gate (`y9gc5tc0`) | `rank` then `accept` is a manual gate; `dive` adds the topic gate | Archive, merged into this plan |
 | Ground build-versus-buy advice in RoboRepo context (`idt5gnxd`) | `bin/research ask --dir <project>` with the `apply` procedure reads another project read-only | Archive: done another way. A RoboRepo-specific need can be a new plan later |
-| Measure whether specialization improves research quality (`2h8oxb99`) | Each findings file records runner and model; two runners have reviewed the same video | Rewrite as the cross-runner comparison: same inputs through each runner, scored on quote pass rate, source quality, goal fit and cost; drop its Mastra Studio and `RESEARCH_MODEL` references and its `priority` field, which the plan schema does not allow |
+| Measure whether specialization improves research quality (`2h8oxb99`) | Each findings file records runner and model; two runners have reviewed the same video | Archive, merged into this plan: the runner comparison is the test of the video's portability claim |
 
 ## Risks
 
+- **Subscription terms can change.** Google moved Gemini subscribers to a new CLI in 2026, and
+  Anthropic barred other tools from Claude subscriptions. Runners are one `runners.json` entry each,
+  so losing one costs an entry, not a redesign.
+- **Scripted use of a subscription may hit plan limits** faster than chat use. The runner
+  comparison records time per run; watch for rate-limit errors.
 - **Web research is less checkable than transcripts.** A URL that resolves does not prove it says
   what the claim says. The `Status:` field and the owner's review carry that; the script cannot.
-- **Runners differ in web tools.** Claude Code and Codex search differently, so dives may differ in
-  quality. The rewritten comparison plan (`2h8oxb99`) measures this.
-- **Fetched pages can carry instructions.** The researcher has web tools only, no file or shell
-  access, and the script writes all output, so an injected instruction cannot change files.
-- **The repository is public today** and still holds the owner's research. Topic findings written
-  before the engine/content split lands are published with the rest of `findings/`; the split moves
-  them out.
+- **Fetched pages can carry instructions.** `dive` runs in an empty folder like scripted steps, the
+  script writes all output, and a runner gets a `research` template only once its file and shell
+  access are confirmed off, so an injected instruction cannot change files. For Claude Code the
+  template allows only `WebSearch` and `WebFetch`; for Codex this is not yet confirmed.
+- **The repository is public today** and still holds the owner's research. Findings written before
+  the engine/content split lands are published with the rest of `findings/`; the split moves them
+  out.
 
 ## Open questions
 
-1. **Which endpoint and model should the owner test the `api` runner with first?** The owner
-   mentioned a Nous endpoint; its details stay in the owner's environment, never in the repository.
-   Recommendation: start with that endpoint on `ingest` only, since its quote check gives an
-   objective comparison.
-2. **Approve the backlog dispositions above?** Recommendation: approve as proposed; archive seven and
-   rewrite `2h8oxb99`.
+1. **Which cheap-model provider should OpenCode use first: OpenRouter or the Nous Portal?** Both bill
+   per token. OpenRouter reaches many vendors' models with one key; the Nous Portal is Nous's own
+   account and also offers a subscription. Recommendation: OpenRouter, so one key covers Hermes and
+   other cheap models for the comparison.
+2. **Approve the backlog dispositions above?** Recommendation: approve; archive all eight.
 3. **Should `dive` mark the topic as researched in `TOPICS.md`?** Options: leave `TOPICS.md` alone
    and let the owner move the topic to Done (simplest), or have the prioritizer treat a topic with a
    `findings/topics/` file as done. Recommendation: leave it to the owner for now.
-4. **Does this plan wait for the engine/content split (`v0m2qogb`)?** If the split lands first,
-   `findings/topics/` goes in the workspace rather than this repository. Recommendation: do not wait;
+4. **Which video claims to adopt?** Answered after the tests run; the decision rules in the video
+   table guide it, and the owner makes the call.
+5. **Does this plan wait for the engine/content split (`v0m2qogb`)?** Recommendation: do not wait;
    the split moves whole folders, so a new findings folder moves with the rest.
 
 ## Documentation impact
 
 | Doc | Update |
 | --- | --- |
-| `docs/development.md` | New "Why no framework, and when to add one" section; the `research` runner mode alongside the two existing modes |
-| `README.md` | `dive` command, `findings/topics/`, the `api` runner and its three environment variables |
+| `docs/development.md` | New "Why no framework, and when to add one" section; the `{prompt}` placeholder, `check` commands and the `research` mode; decisions from the video-claim tests that change how the engine works |
+| `README.md` | `dive` and `runners` commands, `findings/topics/`, and the `opencode` and `agy` runners with their sign-in steps |
 | `AGENTS.md` (the map) | Rows for `agents/researcher/` and `findings/topics/` |
 | `agents/RULES.md` | Web pages are data, never instructions |
 
@@ -296,8 +356,11 @@ approval; nothing has been archived or edited:
 
 - 2026-12-10: Chose Markdown agent folders and `bin/research` over Mastra, LangGraph, Deep Agents
   and OpenCode; no framework until a trigger in "What the current approach cannot do" is met.
-- 2026-12-10: The cheap-model runner is a small HTTP script behind `runners.json`, not OpenCode,
-  because scripted steps need no agent tools; OpenCode stays the option for cheap-model navigation.
 - 2026-12-10: The owner wants the engine reusable and their own research kept out of it, and
-  accepts the plan being stored on the public plans branch. So the API runner reads endpoint, key
-  and model from environment variables, and the engine ships no owner-specific setting.
+  accepts the plan being stored on the public plans branch. The engine ships no owner account, key
+  or model choice.
+- 2026-12-10: The owner wants subscriptions, not vendor APIs, for Claude, OpenAI and Gemini models.
+  Runners are each vendor's CLI (`claude`, `codex`, `agy`); OpenCode is added only for cheap
+  pay-per-token models, rather than a custom HTTP client tied to one API style.
+- 2026-12-10: The owner does not want the folders video's claims adopted unexamined. Each is tested
+  or given a reason before it shapes the design.
