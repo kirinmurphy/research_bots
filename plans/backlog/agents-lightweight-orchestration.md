@@ -1,9 +1,9 @@
 ---
 id: 4neaqoaq
-next_action: Answer this plan's open questions (what happens to the eight Mastra-era backlog plans, and which cheap-model provider OpenCode uses first), then run /plan-promote on this plan.
+next_action: Choose which cheap-model provider OpenCode uses first (OpenRouter or the Nous Portal), then run /plan-promote on this plan.
 blocked_by: []
 depends_on: []
-related: []
+related: ["v0m2qogb"]
 reviewed_commit: bcd4652
 worktree:
 ---
@@ -137,8 +137,7 @@ first two triggers are not expected soon. Do not add a framework in this plan.
 - Adding Mastra, LangGraph, Deep Agents or any other framework.
 - Splitting the public engine from the private research content. The draft plan "Publish the
   research engine and keep research content in a private workspace" (`v0m2qogb`) covers the
-  `--workspace` flag and the repository split. That plan is not yet in the plan store; add its id to
-  this plan's `related` once it is saved.
+  `--workspace` flag and the repository split.
 - Unattended or scheduled runs.
 - Calling Claude, OpenAI or Gemini APIs directly.
 
@@ -297,19 +296,19 @@ approach in two sentences and the trigger table from this plan. The options tabl
 
 ## Backlog plans
 
-The eight backlog plans assume a TypeScript Mastra app. Proposed disposition, for the owner's
-approval; nothing has been archived or edited:
+The eight backlog plans assumed a TypeScript Mastra app. The owner approved archiving all eight on
+2026-12-10, and each now records its reason:
 
-| Plan | What exists now | Proposal |
+| Plan | What exists now | Outcome |
 | --- | --- | --- |
-| Use the existing YouTube CLI as a safe transcript tool (`12v3ljqo`) | `fetch_transcript` wraps `yt-transcript-cli` with an argument list, cache in `sources/`, and a fake-CLI test | Archive: done another way |
-| Turn one transcript into verifiable research findings (`w6j1t8pq`) | The extractor writes claims with quotes, all `unverified`; `check_quotes` rejects fabricated quotes | Archive: done another way |
-| Keep research knowledge independent of agent memory (`ynkae8ky`) | `findings/videos/<id>.md` is the durable record; `ingest` skips existing files and `--refresh` redoes one | Archive: done another way |
-| Find recurring themes and rank what to explore next (`1rgsneor`) | `rank` and `accept` produce a reviewed ranking with reasons | Archive, with its deterministic count merged into this plan's ranking check |
-| Compare technologies using current primary sources (`pkxml601`) | Nothing; no agent has web access | Archive, merged into this plan's deep dive |
-| Coordinate two agents with an explicit review gate (`y9gc5tc0`) | `rank` then `accept` is a manual gate; `dive` adds the topic gate | Archive, merged into this plan |
-| Ground build-versus-buy advice in RoboRepo context (`idt5gnxd`) | `bin/research ask --dir <project>` with the `apply` procedure reads another project read-only | Archive: done another way. A RoboRepo-specific need can be a new plan later |
-| Measure whether specialization improves research quality (`2h8oxb99`) | Each findings file records runner and model; two runners have reviewed the same video | Archive, merged into this plan: the runner comparison is the test of the video's portability claim |
+| Use the existing YouTube CLI as a safe transcript tool (`12v3ljqo`) | `fetch_transcript` wraps `yt-transcript-cli` with an argument list, cache in `sources/`, and a fake-CLI test | Archived: done another way |
+| Turn one transcript into verifiable research findings (`w6j1t8pq`) | The extractor writes claims with quotes, all `unverified`; `check_quotes` rejects fabricated quotes | Archived: done another way |
+| Keep research knowledge independent of agent memory (`ynkae8ky`) | `findings/videos/<id>.md` is the durable record; `ingest` skips existing files and `--refresh` redoes one | Archived: done another way |
+| Find recurring themes and rank what to explore next (`1rgsneor`) | `rank` and `accept` produce a reviewed ranking with reasons | Archived, with its deterministic count merged into this plan's ranking check |
+| Compare technologies using current primary sources (`pkxml601`) | Nothing; no agent has web access | Archived, merged into this plan's deep dive |
+| Coordinate two agents with an explicit review gate (`y9gc5tc0`) | `rank` then `accept` is a manual gate; `dive` adds the topic gate | Archived, merged into this plan |
+| Ground build-versus-buy advice in RoboRepo context (`idt5gnxd`) | `bin/research ask --dir <project>` with the `apply` procedure reads another project read-only | Archived: done another way. A RoboRepo-specific need can be a new plan later |
+| Measure whether specialization improves research quality (`2h8oxb99`) | Each findings file records runner and model; two runners have reviewed the same video | Archived, merged into this plan: the runner comparison is the test of the video's portability claim |
 
 ## Risks
 
@@ -334,13 +333,12 @@ approval; nothing has been archived or edited:
    per token. OpenRouter reaches many vendors' models with one key; the Nous Portal is Nous's own
    account and also offers a subscription. Recommendation: OpenRouter, so one key covers Hermes and
    other cheap models for the comparison.
-2. **Approve the backlog dispositions above?** Recommendation: approve; archive all eight.
-3. **Should `dive` mark the topic as researched in `TOPICS.md`?** Options: leave `TOPICS.md` alone
+2. **Should `dive` mark the topic as researched in `TOPICS.md`?** Options: leave `TOPICS.md` alone
    and let the owner move the topic to Done (simplest), or have the prioritizer treat a topic with a
    `findings/topics/` file as done. Recommendation: leave it to the owner for now.
-4. **Which video claims to adopt?** Answered after the tests run; the decision rules in the video
+3. **Which video claims to adopt?** Answered after the tests run; the decision rules in the video
    table guide it, and the owner makes the call.
-5. **Does this plan wait for the engine/content split (`v0m2qogb`)?** Recommendation: do not wait;
+4. **Does this plan wait for the engine/content split (`v0m2qogb`)?** Recommendation: do not wait;
    the split moves whole folders, so a new findings folder moves with the rest.
 
 ## Documentation impact
@@ -362,5 +360,7 @@ approval; nothing has been archived or edited:
 - 2026-12-10: The owner wants subscriptions, not vendor APIs, for Claude, OpenAI and Gemini models.
   Runners are each vendor's CLI (`claude`, `codex`, `agy`); OpenCode is added only for cheap
   pay-per-token models, rather than a custom HTTP client tied to one API style.
+- 2026-12-10: The owner approved archiving all eight Mastra-era backlog plans as listed under
+  Backlog plans.
 - 2026-12-10: The owner does not want the folders video's claims adopted unexamined. Each is tested
   or given a reason before it shapes the design.
