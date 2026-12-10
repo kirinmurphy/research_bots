@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: Answer this plan's open questions (repository names, whether the research repository stays public), then run /plan-promote on this plan.
+next_action: The owner picks the engine repository's name and answers the remaining open questions (ADRs, overrides); then run /plan-promote on this plan.
 blocked_by: []
 depends_on: []
 related: []
@@ -19,8 +19,8 @@ user. The engine learns to find a workspace through a `--workspace` flag, an env
 or the folder it is run from, and `bin/research init` scaffolds a new workspace for a public user.
 
 The goal is separation, not secrecy: the owner does not need their research kept private. The
-recommended home for the owner's workspace is this existing repository, left public, so it keeps
-GitHub's branch rulesets, which GitHub Free offers only on public repositories. The engine is
+owner's workspace is this existing repository, renamed `codethings-research` and left public, so it
+keeps GitHub's branch rulesets, which GitHub Free offers only on public repositories. The engine is
 published as a **fresh** public repository holding no history. The workspace keeps every past
 finding in its own Git log. Any user can still keep their own workspace private.
 
@@ -59,8 +59,9 @@ only on paid plans. Making a repository private on this account would turn those
 - The engine repository holds no owner content: no goals, topics, findings or transcripts, in its
   files or its Git history.
 - The owner keeps full Git history of their research, a remote backup, and the current commands.
-- Navigation (`ask`) works the same in any agent CLI, whether opened through `bin/research ask` or
-  by the owner opening the workspace folder in Claude Code or Codex directly.
+- Navigation (`ask`) works the same in any agent CLI run through `bin/research ask`. Opening the
+  workspace folder in Claude Code or Codex directly still works from the map, which points to
+  `research where` for procedure paths.
 - A workspace can override any agent procedure without forking the engine, and still receives engine
   improvements to procedures it did not override.
 
@@ -90,20 +91,22 @@ only on paid plans. Making a repository private on this account would turn those
 
 The navigate command in `runners.json` for Claude passes `--append-system-prompt-file AGENTS.md`,
 a path relative to the working directory, so the map read in `ask` mode is whichever `AGENTS.md`
-sits in `ROOT`. `RESEARCH_ROOT` exists today only so tests can point the script at a temporary
-copy; `tests/test_research.py` copies the repository's `agents/` into that copy, because there is no
-fallback to engine defaults.
+sits in `ROOT`. Nothing in the repository sets `RESEARCH_ROOT`. The tests call each command
+function directly with a temporary folder as its root, and `CommandTests.setUp` copies the
+repository's `agents/` into that folder, because there is no fallback to engine defaults. A separate
+test, `test_map_points_only_to_files_that_exist`, checks that the repository's `AGENTS.md` stays
+under 40 lines and names only paths that exist.
 
 ### Personal material in the public repository today
 
 The repository is public, and the owner accepts that. Migration step 3 copies none of it into the
-engine repository. Checked on 2026-12-10 against the 26 commits reachable
-from `origin` (branches `main`, `folder-agents-research`, `docs-adr-changelog`, `repo-plans`):
+engine repository. Checked on 2026-12-10 against every commit reachable from `origin`
+(branches `main`, `folder-agents-research`, `docs-adr-changelog`, `repo-plans`):
 
 | Material | Where |
 | --- | --- |
 | No credentials | No match for key patterns (`sk-…`, `AKIA…`, `ghp_…`, private key headers) and no `.env` file in any commit |
-| Owner's personal email as commit author | 8 of 26 commits |
+| Owner's personal email as commit author | 8 commits; the bot's noreply address authors the rest |
 | Goals, topics, findings, 30 short transcript quotes | `GOALS.md`, `TOPICS.md`, `findings/` |
 | A local project path | `README.md` example |
 | RoboRepo plans, including a link to the private `roborepo-alpha` repository | Plan store (`repo-plans`) and the history of the removed `docs/plans/` |
@@ -129,10 +132,13 @@ The Class column is this plan's proposal, not current behavior. It covers every 
 | `GOALS.md` | Content (template) | Owner's version names RoboRepo. Engine ships a blank template |
 | `TOPICS.md` | Content (template) | Engine ships an empty template with `## Ranked` and `## Inbox`, which the script needs, and `## Done` |
 | `findings/videos/*.md` | Content | 3 files, 10 transcript quotes each |
-| `findings/applied/*.md` | Content | Apply one video to research-bots itself; one mentions RoboRepo |
+| `findings/applied/*.md` | Content | Two variants (`.claude`, `.codex`) applying one video to research-bots itself; the `.claude` one mentions RoboRepo |
 | `sources/` | Content | Not in Git today |
+| `research.json` | Workspace (new) | Marks a folder as a workspace; added to this repository in Migration step 2 |
+| `templates/workspace/` | Engine (new) | What `init` copies into a new workspace |
+| `examples/workspace/` | Engine (new) | One mock workspace from an invented video |
 | `docs/plans/` | Content | Present on this branch only; `main` removed it once plans moved to the plan store on `repo-plans`. Not copied |
-| `docs/adr/`, `CHANGELOG.md`, `scripts/new-adr.sh` (branch `docs-adr-changelog`) | Undecided | Architecture records and their helper script; which ones move to the engine is Open question 6 |
+| `docs/adr/`, `CHANGELOG.md`, `scripts/new-adr.sh` (branch `docs-adr-changelog`) | Undecided | Architecture records and their helper script; which ones move to the engine is Open question 2 |
 
 ```mermaid
 flowchart LR
@@ -167,7 +173,15 @@ The script resolves two roots: `ENGINE`, from the script's own real path (as `RO
 If none matches, the command stops with `error: no workspace found; run bin/research init <folder>
 or pass --workspace`. `research.json` is the marker because a common filename such as `AGENTS.md`
 or `TOPICS.md` could match an unrelated folder; it holds `{"version": 1}` so a later format change
-can be detected. The `RESEARCH_ROOT` override is removed; tests use `--workspace` instead.
+can be detected. The `RESEARCH_ROOT` override is removed. Command functions take the engine and workspace roots
+separately, so tests can pass a temporary workspace and the real engine.
+
+Two commands need care. `init` runs before any workspace exists, so it skips workspace
+resolution and takes its target folder as an argument. And `main` loads `runners.json` before it
+builds the argument parser today (`load_config(ROOT)`, then `config["default_runner"]` as the
+`--runner` default), so the script must resolve the workspace first: read `--workspace` with a
+first-pass `parse_known_args`, or the environment and walk-up, then load the workspace's
+`runners.json` if it has one and the engine's otherwise.
 
 The script is meant to be put on `PATH` (a symlink to `bin/research`), so the owner can run
 `research rank` from inside the workspace.
@@ -212,20 +226,32 @@ It does not run `git init`; the README says why history is worth having.
 
 ## Migration
 
-The owner's workspace is this repository; the engine moves out.
+The owner's workspace is this repository, renamed `codethings-research`; the engine moves out.
 
 1. Merge the open folder-agents pull request, so the split starts from the current engine.
 2. In this repository, on a feature branch: add workspace resolution, overrides, `where`, `init`,
-   `templates/workspace/`, and the tests below. The repository keeps working as both engine and
-   workspace during this step because it gains a `research.json`.
+   `templates/workspace/`, `examples/workspace/`, the reworded apply procedure, the
+   `docs/development.md` update, the tests below, and a `research.json` at the root. The root `AGENTS.md`/`CLAUDE.md` stay the research map, so
+   the repository keeps working as both engine and workspace during this step.
 3. Create the public repository with no history: copy only the engine paths from the
    classification table into a new folder, review each file for owner content and personal mentions (README example
-   path, ADRs), commit once with the owner's GitHub noreply address as author, and push.
-4. In this repository, on a second branch: delete the engine paths, keep content and
-   `research.json`, replace `README.md` with a short note on where the engine lives and how to run
-   it against this folder.
-5. The owner clones the engine, puts `bin/research` on `PATH`, and runs `research where` and
-   `research rank` from this repository to confirm it works.
+   path, ADRs), write the engine's developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and
+   engine `.gitignore` in that folder, point the root map test at the developer map, commit once with the owner's GitHub noreply address as author, and
+   push.
+4. The owner clones the engine, puts its `bin/research` on `PATH`, and runs `research where` and
+   `research rank` from this repository. The cloned engine finds this repository through
+   `research.json`. Until step 5, `where` lists this repository's own `agents/` files and
+   `runners.json` as overrides, because they still exist here; `rank` must work. Step 5 waits
+   until it does. After step 5, `where` should show every procedure coming from the engine.
+5. In this repository, on a second branch: delete the engine paths, keep content and
+   `research.json`, replace the root `AGENTS.md`/`CLAUDE.md` with the template map, replace
+   `.gitignore` with the workspace one, and replace `README.md` with a short note on where the
+   engine lives and how to run it against this folder.
+6. Set up a plan store on the engine repository and move every plan in this repository's store
+   there, ids unchanged: the live backlog plans (`agents-lightweight-orchestration` and this plan)
+   and the archived records, so the engine keeps its planning history. How RoboRepo moves plans between repositories
+   is being evaluated separately. Then the owner renames this repository to `codethings-research`
+   and retires its plan store, since a content repository needs none.
 
 Nothing in this repository's history is rewritten, and it stays public, so its rulesets keep working.
 
@@ -237,7 +263,7 @@ The design above keeps the owner's workspace in option 1. These were the alterna
 | --- | --- | --- | --- |
 | Privacy | Owner's choice; public keeps free rulesets; transcripts stay local (ignored) | Private to the Dropbox account | Depends on the provider; another party holds the data |
 | Backup | Every push; plus any local backup | Continuous, with Dropbox's file version history | Provider-managed |
-| History | Full Git history, diffs of every ranking accepted | Per-file versions only, for the plan's retention window; no commit grouping | Only if built |
+| History | Full Git history, diffs of every ranking accepted | Per-file versions only, for the Dropbox account's retention window; no commit grouping | Only if built |
 | Any agent CLI can navigate it | Yes: plain files | Yes, if files are kept downloaded locally | No: agents read files with `Read`/`Grep`; a store needs export or a connector |
 | Setup for a public user | `bin/research init`, then `git init` if they want history | `bin/research init` into a synced folder | Service, schema, credentials |
 | Sync conflicts | Explicit merges; rare for one person | Silent "conflicted copy" files when two machines edit offline | Handled by the store |
@@ -273,16 +299,22 @@ where it is.
 ## Implementation plan
 
 - [ ] Merge the folder-agents pull request (owner)
-- [ ] Split `ROOT` into `ENGINE` and `WORKSPACE`; add `--workspace`, `RESEARCH_WORKSPACE`, walk-up to `research.json`, and the no-workspace error
+- [ ] Split `ROOT` into `ENGINE` and `WORKSPACE`; add `--workspace`, `RESEARCH_WORKSPACE`, walk-up to `research.json`, and the no-workspace error; resolve the workspace before loading `runners.json`, and exempt `init`
 - [ ] Resolve `agents/RULES.md`, `agents/<name>/AGENTS.md` and `runners.json` per file, workspace first
 - [ ] Add `bin/research where`
+- [ ] Add `research.json` at this repository's root
+- [ ] Update `docs/development.md` for the engine and workspace roots, overrides, and the navigation bullet
 - [ ] Add `bin/research init` and `templates/workspace/`
 - [ ] In `run_navigate`, add the engine `agents/` folder as a readable folder and the resolved-paths prompt line
 - [ ] Reword `agents/apply/AGENTS.md` step 2 so it does not assume the engine and workspace share a folder
-- [ ] Write the engine's developer map (`AGENTS.md`, `CLAUDE.md`) and rewrite `README.md` for a public user
-- [ ] Replace `RESEARCH_ROOT` in tests with `--workspace`; add the tests under Validation
-- [ ] Create the public engine repository from a fresh copy (owner names it)
-- [ ] Remove engine files from this repository and add its workspace README
+- [ ] Pass engine and workspace roots to the command functions in tests, stop copying `agents/` into the temporary folder, copy `TOPICS.md` from `templates/workspace/` instead of the root, and add the tests under Validation
+- [ ] Add the map check of `test_map_points_only_to_files_that_exist` for `templates/workspace/AGENTS.md`; the existing check keeps covering the root research map in this repository
+- [ ] Add `examples/workspace/`: one mock workspace built from an invented video and transcript, like the test fixtures
+- [ ] Create the public engine repository from a fresh copy (owner names it), with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and engine `.gitignore`; point the root map test at the developer map there; copy ADRs only as Open question 2 decides
+- [ ] The owner runs `research where` and `research rank` from this repository with the cloned engine
+- [ ] Remove engine files from this repository; replace its `AGENTS.md`/`CLAUDE.md` with the template map, its `.gitignore` with the workspace one, and add its workspace README
+- [ ] Set up a plan store on the engine repository (`/plan-suite-init`)
+- [ ] Move every plan, live and archived, to the engine's plan store; rename this repository to `codethings-research` and retire its plan store
 
 ## Validation
 
@@ -312,11 +344,14 @@ Manual checks, done once by the owner after migration:
 
 | Doc | Update |
 | --- | --- |
-| `README.md` (engine) | Rewrite for a public user: install, `init`, workspace lookup, overrides, `where` |
+| `README.md` (engine) | Rewrite for a public user: install, `init`, workspace lookup, overrides, `where`, and the output formats the script parses, which an override must keep |
+| `agents/apply/AGENTS.md` (engine) | Step 2 no longer assumes the engine and the target share a folder |
 | `docs/development.md` | Add how the script resolves the engine and workspace roots and overrides; update the navigation bullet, which says the CLI runs "in this folder", to say it runs in the workspace |
 | `AGENTS.md`, `CLAUDE.md` (engine) | Become a developer map |
 | `templates/workspace/AGENTS.md` | New: the research map every workspace starts from |
+| `tests/test_research.py` map check | Checks the engine's developer map and the template map instead of today's research map |
 | `README.md` (this repository after migration) | Short: where the engine is, how to run it here |
+| `examples/workspace/` (engine) | New: one mock workspace showing goals, topics and one findings file |
 
 ## Risks
 
@@ -325,31 +360,32 @@ Manual checks, done once by the owner after migration:
   script parses.
 - An engine update that changes a procedure's output format will not reach a workspace that
   overrode that file. Proposed to accept, since merging Markdown procedures would add the kind of
-  machinery `GOALS.md` asks to avoid ("not a platform to maintain"). Open question 7.
+  machinery `GOALS.md` asks to avoid ("not a platform to maintain"). Open question 3.
 - Owner content could reach the engine repository through a careless copy. Mitigation: step 3 copies an
   explicit path list, not "everything except content", and the owner reviews the single commit.
 
+## Decision Log
+
+Answers from the owner, 2026-12-10:
+
+- This repository, which holds the research, is renamed `codethings-research`. The engine's name
+  is still open.
+- Both repositories stay public, so rulesets keep guarding the bot on GitHub Free.
+- The engine repository gets a plan store; `codethings-research` needs none, as a content
+  repository. Every plan in this repository's store, live and archived, moves to the engine's.
+- Transcripts are not backed up; a lost machine means re-fetching them.
+- The engine ships one mock example workspace, built from an invented video, and no real findings.
+
 ## Open questions
 
-1. **Repository names.** Publish the engine under the owner's GitHub account with the clean name
-   (for example `research-bots`) and rename this repository (for example `research-workspace`)?
-   Recommendation: yes. GitHub redirects the old URL after a rename.
-2. **Keep the research repository public.** Recommendation: yes. It keeps rulesets on GitHub Free,
-   and the owner does not need the research private. Going private later would need a paid plan to
-   keep the bot guarded.
-3. **Where engine plans live.** The plan store now lives on this repository's `repo-plans` branch.
-   Keep engine plans there, or start a plan store on the engine repository? Recommendation: start one
-   on the engine repository when implementation starts, so engine plans travel with the engine;
-   keep research plans here.
-4. **Transcript backup.** `sources/` stays out of Git (size, and third-party text). Accept that a
-   lost machine means re-fetching transcripts, or also back `sources/` up with Dropbox or Time
-   Machine? Recommendation: accept re-fetching; `ingest` already caches by video id.
-5. **Quotes in published examples.** Ship the engine with no example findings, or with one
-   example built from a video whose licence allows it? Recommendation: no example findings at first.
-6. **ADRs and changelog.** The `docs-adr-changelog` branch holds architecture records written for
+1. **Engine repository name.** Pick a name other than `research_bots`: after the rename, GitHub
+   redirects that old name to `codethings-research`, and a new repository with the same name would
+   break the redirect. Recommendation: `research-engine` or `codethings-research-engine`.
+2. **ADRs and changelog.** The `docs-adr-changelog` branch holds architecture records written for
    this repository. Copy them to the engine after review, or start the engine without them?
    Recommendation: copy ADR 0006 (the current design) and leave the Mastra-era records here.
-7. **Overrides do not receive engine updates.** A workspace that overrides a procedure keeps its
-   copy when the engine's version changes. Accept that, with `research where` showing which files
-   are overrides? Recommendation: accept; merging Markdown procedures adds machinery the goals rule
-   out.
+3. **Overrides do not receive engine updates.** An override is a workspace's own copy of one engine
+   procedure file, for example `agents/extractor/AGENTS.md`, used instead of the engine's copy. When
+   the engine later improves that file, the workspace keeps its own copy. Accept that, with
+   `research where` showing which files are overrides? Recommendation: accept; merging Markdown
+   procedures adds machinery the goals rule out.
