@@ -1,0 +1,48 @@
+# Architecture Decision Records
+
+An Architecture Decision Record (ADR) is a short note that captures one significant decision: the situation that forced it, what was chosen, and what follows from that choice. ADRs are numbered, never deleted, and read in order they tell how the architecture got to where it is.
+
+## When to write one
+
+Write an ADR when a decision is hard to reverse or shapes code that other work depends on. Typical triggers:
+
+- Choosing or replacing a framework, runtime, provider, storage engine, or major dependency
+- Drawing or moving a boundary between modules (what may import what)
+- Changing configuration contracts, such as environment variable names or file conventions
+- Picking one approach over real alternatives where a later reader would ask "why not X?"
+
+Skip it for choices that are easy to undo or have no real alternative: a helper's name, a test fixture's layout, a dependency patch bump.
+
+Plans keep their own decision logs for working choices made while the plan is open. When a plan entry meets the test above, it also gets an ADR, so the reason survives after the plan is closed.
+
+## How to write one
+
+```bash
+scripts/new-adr.sh "Use LibSQL for local trace storage"
+```
+
+The script copies [the template](template.md) to the next free number and prints the path. Fill in each section, set the status, and add a row to the index below in the same change.
+
+- Keep it to one page. Link to plans, PRs, or docs for detail.
+- Write the context as it was at the time, including the options that were rejected and why.
+- Never rewrite an accepted ADR's decision. To change course, write a new ADR and set the old one's status to `Superseded by [NNNN](NNNN-title.md)`.
+- Small corrections (typos, broken links) are fine at any time.
+
+## Statuses
+
+| Status | Meaning |
+| --- | --- |
+| Proposed | Under discussion; not yet acted on |
+| Accepted | In effect |
+| Deprecated | No longer applies, and nothing replaced it |
+| Superseded by NNNN | Replaced by a later ADR |
+
+## Index
+
+| # | Decision | Status | Date |
+| --- | --- | --- | --- |
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-12-10 |
+| [0002](0002-isolate-the-agent-framework-behind-a-project-owned-layer.md) | Isolate the agent framework behind a project-owned layer | Accepted | 2026-10-31 |
+| [0003](0003-keep-agent-instructions-in-markdown-files.md) | Keep agent instructions in Markdown files | Accepted | 2026-10-31 |
+| [0004](0004-share-one-provider-connection-and-name-models-by-use-case.md) | Share one provider connection and name models by use case | Accepted | 2026-11-02 |
+| [0005](0005-keep-agent-traces-in-local-storage.md) | Keep agent traces in local storage | Accepted | 2026-10-31 |
