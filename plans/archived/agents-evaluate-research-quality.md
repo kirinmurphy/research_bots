@@ -1,7 +1,7 @@
 ---
 id: 2h8oxb99
 priority: medium
-next_action: Create a five-video fixture set and a manual evaluation sheet comparing specialized and baseline outputs.
+next_action:
 blocked_by: []
 depends_on: []
 related: []
@@ -67,3 +67,7 @@ Create `docs/evaluation-rubric.md` and a small results table; link them from `RE
 ## References
 
 - <https://mastra.ai/docs/studio/overview>
+
+## Archived
+
+2026-12-10: Superseded by "Keep research agents as Markdown folders and add in-depth topic research" (4neaqoaq). This plan assumed a TypeScript Mastra app, which the project dropped for Markdown agent folders and bin/research. Merged into 4neaqoaq: its runner comparison tests the folders video's portability claim on the same inputs across runners.
