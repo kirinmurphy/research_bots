@@ -1,0 +1,17 @@
+{
+  "default_runner": "claude",
+  "runners": {
+    "claude": {
+      "command": ["claude", "-p", "--safe-mode", "--tools", "", "--no-session-persistence", "--model", "{model}"],
+      "models": {
+        "default": "sonnet"
+      }
+    },
+    "codex": {
+      "command": ["codex", "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--color", "never", "--model", "{model}", "--output-last-message", "{output_file}", "-"],
+      "models": {
+        "default": ""
+      }
+    }
+  }
+}

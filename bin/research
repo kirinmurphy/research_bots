@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Run this project's research agents through any headless agent CLI.
+
+Agents are folders of Markdown (agents/<name>/AGENTS.md). This script owns
+everything else: it builds the prompt, runs the CLI named in runners.json,
+and writes results to plain files. Agents never touch the filesystem, so any
+CLI that reads a prompt on stdin and prints an answer can run them.
+"""
+
+import argparse
+import datetime
+import difflib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(os.environ.get("RESEARCH_ROOT") or Path(__file__).resolve().parent.parent)
+TRANSCRIPT_CLI = os.environ.get("RESEARCH_TRANSCRIPT_CLI", "yt-transcript-cli")
+AGENT_TIMEOUT_SECONDS = 900
+
+TOPIC_SPLIT = re.compile(r"\s+[—–]\s+|\s+--?\s+")
+QUOTE_LINE = re.compile(r'^\s*Quote:\s*["“](.+)["”]\s*$', re.MULTILINE)
+
+
+class ResearchError(Exception):
+    pass
+
+
+# Runners ------------------------------------------------------------------
+
+
+def load_config(root):
+    return json.loads((root / "runners.json").read_text())
+
+
+def resolve_command(config, runner, agent, output_file):
+    """Fill a runner's command template for one agent.
+
+    An empty model drops the model argument and the flag before it, so the
+    CLI falls back to its own default model.
+    """
+    runners = config["runners"]
+    if runner not in runners:
+        raise ResearchError(f"Unknown runner '{runner}'. Known: {', '.join(sorted(runners))}")
+    models = runners[runner].get("models", {})
+    model = models.get(agent, models.get("default", ""))
+    argv = []
+    for part in runners[runner]["command"]:
+        if "{model}" in part and not model:
+            if argv and argv[-1].startswith("-"):
+                argv.pop()
+            continue
+        argv.append(part.replace("{model}", model).replace("{output_file}", str(output_file)))
+    return argv, model or "default"
+
+
+def compose_prompt(root, agent, input_text):
+    rules = (root / "agents" / "RULES.md").read_text()
+    instructions_path = root / "agents" / agent / "AGENTS.md"
+    if not instructions_path.exists():
+        raise ResearchError(f"No agent at {instructions_path.relative_to(root)}")
+    return f"{rules}\n\n{instructions_path.read_text()}\n\n---\n\n# Input\n\n{input_text}\n"
+
+
+def strip_outer_fence(text):
+    """Remove a code fence wrapped around the whole answer, which some models add."""
+    match = re.fullmatch(r"```[a-z]*\n(.*)\n```", text.strip(), re.DOTALL)
+    return match.group(1) if match else text.strip()
+
+
+def run_agent(root, config, runner, agent, input_text):
+    """Run one agent and return (answer, model label)."""
+    prompt = compose_prompt(root, agent, input_text)
+    # An empty working directory keeps the CLI from loading this repo's own
+    # instruction files on top of the agent's.
+    with tempfile.TemporaryDirectory() as work:
+        output_file = Path(work) / "last-message.md"
+        argv, model = resolve_command(config, runner, agent, output_file)
+        try:
+            result = subprocess.run(
+                argv, input=prompt, text=True, capture_output=True,
+                cwd=work, timeout=AGENT_TIMEOUT_SECONDS,
+            )
+        except FileNotFoundError:
+            raise ResearchError(f"Runner '{runner}' needs '{argv[0]}', which is not installed")
+        if result.returncode != 0:
+            tail = (result.stderr or result.stdout).strip()[-1500:]
+            raise ResearchError(f"{agent} failed under {runner} (exit {result.returncode}):\n{tail}")
+        answer = output_file.read_text() if output_file.exists() else result.stdout
+    answer = strip_outer_fence(answer)
+    if not answer:
+        raise ResearchError(f"{agent} returned an empty answer under {runner}")
+    return answer, model
+
+
+# Transcripts --------------------------------------------------------------
+
+
+def video_id(url_or_id):
+    patterns = [
+        r"(?:v=|youtu\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{11})",
+        r"^([A-Za-z0-9_-]{11})$",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, url_or_id.strip())
+        if match:
+            return match.group(1)
+    raise ResearchError(f"Not a YouTube video URL or ID: {url_or_id}")
+
+
+def fetch_transcript(root, url):
+    vid = video_id(url)
+    sources = root / "sources"
+    sources.mkdir(exist_ok=True)
+    path = sources / f"transcript_{vid}.txt"
+    if not path.exists():
+        try:
+            result = subprocess.run(
+                [TRANSCRIPT_CLI, "-q", "-o", str(sources), url],
+                text=True, capture_output=True, timeout=300,
+            )
+        except FileNotFoundError:
+            raise ResearchError(f"'{TRANSCRIPT_CLI}' is not installed; see README")
+        if result.returncode != 0 or not path.exists():
+            tail = (result.stderr or result.stdout).strip()[-800:]
+            raise ResearchError(f"No transcript for {vid}:\n{tail}")
+    return vid, path, path.read_text()
+
+
+# Findings -----------------------------------------------------------------
+
+
+def normalize(text):
+    """Lowercase and keep only letters and digits, so punctuation and
+    spacing a model adds to a transcript quote do not fail the check."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
+
+
+def check_quotes(findings, transcript):
+    source = normalize(transcript)
+    return [(quote, normalize(quote) in source) for quote in QUOTE_LINE.findall(findings)]
+
+
+def section(markdown, heading):
+    match = re.search(rf"^## {re.escape(heading)}\s*$(.*?)(?=^## |\Z)", markdown, re.MULTILINE | re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def parse_candidate_topics(findings):
+    topics = []
+    for line in section(findings, "Candidate topics").splitlines():
+        line = line.strip()
+        if not line.startswith(("- ", "* ")):
+            continue
+        parts = TOPIC_SPLIT.split(line[2:].strip(), maxsplit=1)
+        name = parts[0].strip(" *")
+        question = parts[1].strip() if len(parts) > 1 else ""
+        if name:
+            topics.append((name, question))
+    return topics
+
+
+def add_to_inbox(topics_md, lines):
+    """Append lines to the Inbox section, skipping ones already present."""
+    new = [line for line in lines if line not in topics_md]
+    if not new:
+        return topics_md
+    match = re.search(r"^## Inbox\s*\n(.*?)(?=^## |\Z)", topics_md, re.MULTILINE | re.DOTALL)
+    if not match:
+        raise ResearchError("TOPICS.md has no '## Inbox' section")
+    body = match.group(1).rstrip("\n")
+    body = (body + "\n" if body else "") + "\n".join(new)
+    return topics_md[: match.start(1)] + body + "\n\n" + topics_md[match.end(1):]
+
+
+def topic_names(topics_md):
+    names = []
+    for heading in ("Ranked", "Inbox"):
+        for line in section(topics_md, heading).splitlines():
+            match = re.match(r"\s*(?:-|\d+\.)\s+\**([^*—–]+?)\**\s+[—–-]", line)
+            if match:
+                names.append(match.group(1).strip())
+    return names
+
+
+# Commands -----------------------------------------------------------------
+
+
+def today():
+    return datetime.date.today().isoformat()
+
+
+def cmd_ingest(args, root, config):
+    findings_dir = root / "findings" / "videos"
+    findings_dir.mkdir(parents=True, exist_ok=True)
+    topics_path = root / "TOPICS.md"
+    for url in args.urls:
+        vid, transcript_path, transcript = fetch_transcript(root, url)
+        out_path = findings_dir / f"{vid}.md"
+        if out_path.exists() and not args.refresh:
+            print(f"skip {vid}: findings exist (use --refresh to redo)")
+            continue
+        print(f"extract {vid} with {args.runner} ...", flush=True)
+        answer, model = run_agent(
+            root, config, args.runner, "extractor",
+            f"Video: {url}\nVideo ID: {vid}\n\nTranscript:\n\n{transcript}",
+        )
+        checks = check_quotes(answer, transcript)
+        found = sum(ok for _, ok in checks)
+        check_lines = [f"{found} of {len(checks)} quotes found in the transcript."]
+        check_lines += [f'- ✗ not found: "{quote}"' for quote, ok in checks if not ok]
+        out_path.write_text(
+            f"# Video {vid}\n\n"
+            f"Source: {url}\n"
+            f"Extracted: {today()} by extractor via {args.runner} ({model})\n"
+            f"Transcript: {transcript_path.relative_to(root)} (not in Git)\n\n"
+            f"{answer}\n\n## Quote check\n\n" + "\n".join(check_lines) + "\n"
+        )
+        link = f"[{vid}](findings/videos/{vid}.md)"
+        inbox = [f"- {name} — {question} ({link})" for name, question in parse_candidate_topics(answer)]
+        topics_path.write_text(add_to_inbox(topics_path.read_text(), inbox))
+        print(f"wrote {out_path.relative_to(root)}: {found}/{len(checks)} quotes verified, {len(inbox)} topics to inbox")
+
+
+def cmd_rank(args, root, config):
+    topics_path = root / "TOPICS.md"
+    current = topics_path.read_text()
+    findings = sorted((root / "findings" / "videos").glob("*.md"))
+    blocks = [f"## TOPICS.md\n\n{current}"]
+    blocks += [f"## findings/videos/{path.name}\n\n{path.read_text()}" for path in findings]
+    print(f"rank {len(topic_names(current))} topics from {len(findings)} findings with {args.runner} ...", flush=True)
+    answer, model = run_agent(root, config, args.runner, "prioritizer", "\n\n".join(blocks))
+    proposed = answer.rstrip() + "\n"
+    (root / "TOPICS.proposed.md").write_text(proposed)
+
+    lowered = proposed.lower()
+    missing = [name for name in topic_names(current) if name.lower() not in lowered]
+    invented = [link for link in re.findall(r"\]\((findings/[^)]+)\)", proposed) if not (root / link).exists()]
+    sys.stdout.writelines(difflib.unified_diff(
+        current.splitlines(True), proposed.splitlines(True), "TOPICS.md", "TOPICS.proposed.md",
+    ))
+    print(f"\nproposed by prioritizer via {args.runner} ({model}): TOPICS.proposed.md")
+    for name in missing:
+        print(f"warning: topic dropped: {name}")
+    for link in sorted(set(invented)):
+        print(f"warning: link to a missing file: {link}")
+    print("review it, then run: bin/research accept")
+
+
+def cmd_accept(args, root, config):
+    proposed = root / "TOPICS.proposed.md"
+    if not proposed.exists():
+        raise ResearchError("No TOPICS.proposed.md; run bin/research rank first")
+    proposed.replace(root / "TOPICS.md")
+    print("TOPICS.md updated")
+
+
+def main(argv=None):
+    config = load_config(ROOT)
+    parser = argparse.ArgumentParser(prog="research", description=__doc__.splitlines()[0])
+    parser.add_argument("--runner", default=os.environ.get("RUNNER") or config["default_runner"],
+                        help="CLI to run agents with, from runners.json (default: %(default)s)")
+    commands = parser.add_subparsers(dest="command", required=True)
+    ingest = commands.add_parser("ingest", help="extract findings and candidate topics from videos")
+    ingest.add_argument("urls", nargs="+")
+    ingest.add_argument("--refresh", action="store_true", help="redo videos that already have findings")
+    ingest.set_defaults(func=cmd_ingest)
+    commands.add_parser("rank", help="propose a new TOPICS.md ranking").set_defaults(func=cmd_rank)
+    commands.add_parser("accept", help="replace TOPICS.md with the proposal").set_defaults(func=cmd_accept)
+    args = parser.parse_args(argv)
+    try:
+        args.func(args, ROOT, config)
+    except ResearchError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
