@@ -1,7 +1,7 @@
 ---
 id: 1rgsneor
 priority: medium
-next_action: Build a report command that groups existing video themes and produces a transparent top-three exploration list.
+next_action:
 blocked_by: []
 depends_on: []
 related: []
@@ -61,3 +61,7 @@ Can you explain why the top-ranked theme outranks the second without asking the 
 ## Documentation impact
 
 Document the ranking formula and how to change theme aliases.
+
+## Archived
+
+2026-12-10: Superseded by "Keep research agents as Markdown folders and add in-depth topic research" (4neaqoaq). This plan assumed a TypeScript Mastra app, which the project dropped for Markdown agent folders and bin/research. rank and accept already produce a reviewed ranking with reasons; its deterministic recurrence count is merged into 4neaqoaq's ranking check.
