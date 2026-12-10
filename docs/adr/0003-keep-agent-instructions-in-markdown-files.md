@@ -1,6 +1,6 @@
 # 0003. Keep agent instructions in Markdown files
 
-- Status: Accepted
+- Status: Superseded by [0006](0006-run-agents-as-markdown-folders-through-existing-agent-clis.md)
 - Date: 2026-10-31
 
 ## Context

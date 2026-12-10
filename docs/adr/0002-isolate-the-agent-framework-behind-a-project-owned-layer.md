@@ -1,6 +1,6 @@
 # 0002. Isolate the agent framework behind a project-owned layer
 
-- Status: Accepted
+- Status: Superseded by [0006](0006-run-agents-as-markdown-folders-through-existing-agent-clis.md)
 - Date: 2026-10-31
 
 ## Context

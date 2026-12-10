@@ -1,6 +1,6 @@
 # 0005. Keep agent traces in local storage
 
-- Status: Accepted
+- Status: Superseded by [0006](0006-run-agents-as-markdown-folders-through-existing-agent-clis.md)
 - Date: 2026-10-31
 
 ## Context

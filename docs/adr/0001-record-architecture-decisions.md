@@ -20,8 +20,8 @@ Keep Architecture Decision Records in `docs/adr/`, using [the template](template
 ## Consequences
 
 - Each durable decision has one stable link that outlives the plan that made it.
-- Writing an ADR adds a small step to changes that make such a decision. The rule in `CLAUDE.md` makes that step part of the normal workflow.
-- ADRs 0002 to 0005 were written after the fact from the decision log of the plan "Run one specialized researcher in Mastra Studio", with their original dates.
+- Writing an ADR adds a small step to changes that make such a decision. The rule in `AGENTS.md` makes that step part of the normal workflow.
+- ADRs 0002 to 0005 were written after the fact from the decision log of the plan "Run one specialized researcher in Mastra Studio", with their original dates. That design never reached main; 0006 replaced it, and those ADRs remain as the record of why.
 
 ## Links
 

@@ -42,7 +42,8 @@ The script copies [the template](template.md) to the next free number and prints
 | # | Decision | Status | Date |
 | --- | --- | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-12-10 |
-| [0002](0002-isolate-the-agent-framework-behind-a-project-owned-layer.md) | Isolate the agent framework behind a project-owned layer | Accepted | 2026-10-31 |
-| [0003](0003-keep-agent-instructions-in-markdown-files.md) | Keep agent instructions in Markdown files | Accepted | 2026-10-31 |
-| [0004](0004-share-one-provider-connection-and-name-models-by-use-case.md) | Share one provider connection and name models by use case | Accepted | 2026-11-02 |
-| [0005](0005-keep-agent-traces-in-local-storage.md) | Keep agent traces in local storage | Accepted | 2026-10-31 |
+| [0002](0002-isolate-the-agent-framework-behind-a-project-owned-layer.md) | Isolate the agent framework behind a project-owned layer | Superseded by 0006 | 2026-10-31 |
+| [0003](0003-keep-agent-instructions-in-markdown-files.md) | Keep agent instructions in Markdown files | Superseded by 0006 | 2026-10-31 |
+| [0004](0004-share-one-provider-connection-and-name-models-by-use-case.md) | Share one provider connection and name models by use case | Superseded by 0006 | 2026-11-02 |
+| [0005](0005-keep-agent-traces-in-local-storage.md) | Keep agent traces in local storage | Superseded by 0006 | 2026-10-31 |
+| [0006](0006-run-agents-as-markdown-folders-through-existing-agent-clis.md) | Run agents as Markdown folders through existing agent CLIs | Accepted | 2026-12-10 |

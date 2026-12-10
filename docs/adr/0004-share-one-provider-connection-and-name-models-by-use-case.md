@@ -1,6 +1,6 @@
 # 0004. Share one provider connection and name models by use case
 
-- Status: Accepted
+- Status: Superseded by [0006](0006-run-agents-as-markdown-folders-through-existing-agent-clis.md)
 - Date: 2026-11-02
 
 ## Context
