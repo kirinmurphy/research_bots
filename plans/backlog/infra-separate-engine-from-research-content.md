@@ -1,0 +1,355 @@
+---
+id: v0m2qogb
+next_action: Answer this plan's open questions (repository names, whether the research repository stays public), then run /plan-promote on this plan.
+blocked_by: []
+depends_on: []
+related: []
+reviewed_commit: bcd4652
+worktree:
+---
+
+# Separate the reusable research engine from the owner's research content
+
+## Summary
+
+Split this repository into two parts: a public **engine** (the `bin/research` script, its default
+agent procedures, runner config, tests and docs) that anyone can clone and reuse, and a
+**workspace** (goals, topics, findings, transcripts and any procedure overrides) that belongs to one
+user. The engine learns to find a workspace through a `--workspace` flag, an environment variable,
+or the folder it is run from, and `bin/research init` scaffolds a new workspace for a public user.
+
+The goal is separation, not secrecy: the owner does not need their research kept private. The
+recommended home for the owner's workspace is this existing repository, left public, so it keeps
+GitHub's branch rulesets, which GitHub Free offers only on public repositories. The engine is
+published as a **fresh** public repository holding no history. The workspace keeps every past
+finding in its own Git log. Any user can still keep their own workspace private.
+
+## Terms
+
+| Term | Meaning in this plan |
+| --- | --- |
+| Engine | Code and defaults that are the same for every user: `bin/research`, `runners.json`, `agents/` defaults, `tests/`, engine docs |
+| Workspace | One user's research folder: `GOALS.md`, `TOPICS.md`, `findings/`, `sources/`, optional overrides |
+| Override | A file in the workspace's `agents/` that replaces the engine's file of the same path |
+| Map | The `AGENTS.md` file an agent CLI reads first in `ask` mode, describing what is where |
+| Scripted step | `ingest`, `rank`: the script builds the prompt and the agent gets no tools |
+| Navigation | `ask`: the agent CLI runs inside a folder with read-only tools and starts from the map |
+
+## Context
+
+The owner researches software practices from YouTube videos. The repository was just rebuilt from a
+Mastra app into Markdown agent folders and one standard-library Python script (branch `folder-agents-research`, open as pull request kirinmurphy/research_bots#2 into `main`). The design principles already
+decided are: harness- and model-agnostic, plain files over platforms, scripted steps for
+repeatable checkable work, read-only navigation for open questions, and owner approval of rankings.
+
+The owner wants the engine to be reusable by anyone, separate from their own research. Today both
+live in one root, in the public repository `kirinmurphy/research_bots` (an anonymous request to its
+GitHub page returned HTTP 200 on 2026-12-10). The owner has said keeping their research private
+matters little to them.
+
+The owner's GitHub account is on the free plan, and the repository's agents push as a separate bot
+account guarded by rulesets on `main` and `repo-plans` (the plan store branch). GitHub documents
+that "Rulesets are available in public repositories with GitHub Free", and in private repositories
+only on paid plans. Making a repository private on this account would turn those guards off.
+
+## Goals
+
+- Anyone can clone the public engine, run `bin/research init <folder>`, and research videos without
+  reading or editing the engine's source.
+- The engine repository holds no owner content: no goals, topics, findings or transcripts, in its
+  files or its Git history.
+- The owner keeps full Git history of their research, a remote backup, and the current commands.
+- Navigation (`ask`) works the same in any agent CLI, whether opened through `bin/research ask` or
+  by the owner opening the workspace folder in Claude Code or Codex directly.
+- A workspace can override any agent procedure without forking the engine, and still receives engine
+  improvements to procedures it did not override.
+
+## Non-goals
+
+- Packaging the engine for `pip`, Homebrew or another installer. Clone-and-run stays the install.
+- Sharing a workspace between people, permissions, or a hosted UI. `GOALS.md` lists hosted
+  services and team sharing as not a priority.
+- Encrypting the workspace at rest.
+- Hiding the owner's research. It may stay public.
+
+## Current state
+
+### How the script finds files
+
+`bin/research` resolves one root and reads everything from it
+(`ROOT = Path(os.environ.get("RESEARCH_ROOT") or Path(__file__).resolve().parent.parent)`):
+
+| Read or written from `ROOT` | By |
+| --- | --- |
+| `runners.json` | `load_config`, at startup |
+| `agents/RULES.md`, `agents/<name>/AGENTS.md` | `compose_prompt`, for every scripted step |
+| `sources/transcript_<id>.txt` | `fetch_transcript` |
+| `findings/videos/<id>.md`, `TOPICS.md` | `cmd_ingest` |
+| `GOALS.md`, `TOPICS.md`, `findings/videos/*.md`, `TOPICS.proposed.md` | `cmd_rank`, `cmd_accept` |
+| Working directory of the agent CLI, `--save` target; `ask --dir` folders are added with the runner's `add_dir_flag` | `run_navigate`, `cmd_ask` |
+
+The navigate command in `runners.json` for Claude passes `--append-system-prompt-file AGENTS.md`,
+a path relative to the working directory, so the map read in `ask` mode is whichever `AGENTS.md`
+sits in `ROOT`. `RESEARCH_ROOT` exists today only so tests can point the script at a temporary
+copy; `tests/test_research.py` copies the repository's `agents/` into that copy, because there is no
+fallback to engine defaults.
+
+### Personal material in the public repository today
+
+The repository is public, and the owner accepts that. Migration step 3 copies none of it into the
+engine repository. Checked on 2026-12-10 against the 26 commits reachable
+from `origin` (branches `main`, `folder-agents-research`, `docs-adr-changelog`, `repo-plans`):
+
+| Material | Where |
+| --- | --- |
+| No credentials | No match for key patterns (`sk-…`, `AKIA…`, `ghp_…`, private key headers) and no `.env` file in any commit |
+| Owner's personal email as commit author | 8 of 26 commits |
+| Goals, topics, findings, 30 short transcript quotes | `GOALS.md`, `TOPICS.md`, `findings/` |
+| A local project path | `README.md` example |
+| RoboRepo plans, including a link to the private `roborepo-alpha` repository | Plan store (`repo-plans`) and the history of the removed `docs/plans/` |
+
+## Proposed design
+
+### Proposed classification of every path
+
+The Class column is this plan's proposal, not current behavior. It covers every path tracked on the current branch, plus the engine records that exist only on branch `docs-adr-changelog`.
+
+| Path | Class | Notes |
+| --- | --- | --- |
+| `bin/research` | Engine | Must learn the engine/workspace split |
+| `runners.json` | Engine default | A workspace may override it (own models, own runner) |
+| `agents/RULES.md` | Engine default | Overridable |
+| `agents/extractor/AGENTS.md`, `agents/prioritizer/AGENTS.md` | Engine default | Overridable. The output formats are parsed by the script (`## Candidate topics`, `Quote:` lines), so an override that changes them breaks `ingest` |
+| `agents/apply/AGENTS.md` | Engine default | Says "When the target is this folder, also read `docs/development.md`": must be reworded for a workspace |
+| `tests/` | Engine | |
+| `docs/development.md` | Engine | |
+| `README.md` | Engine, needs a rewrite | Mentions a local project path in an example |
+| `AGENTS.md`, `CLAUDE.md` | Split | Today they map research content. Engine keeps a developer map; workspace gets the research map from a template |
+| `.gitignore` | Split | Engine ignores `__pycache__/`, `.DS_Store`, `.env`; workspace ignores `sources/`, `TOPICS.proposed.md`, `.DS_Store`, `.env` |
+| `GOALS.md` | Content (template) | Owner's version names RoboRepo. Engine ships a blank template |
+| `TOPICS.md` | Content (template) | Engine ships an empty template with `## Ranked` and `## Inbox`, which the script needs, and `## Done` |
+| `findings/videos/*.md` | Content | 3 files, 10 transcript quotes each |
+| `findings/applied/*.md` | Content | Apply one video to research-bots itself; one mentions RoboRepo |
+| `sources/` | Content | Not in Git today |
+| `docs/plans/` | Content | Present on this branch only; `main` removed it once plans moved to the plan store on `repo-plans`. Not copied |
+| `docs/adr/`, `CHANGELOG.md`, `scripts/new-adr.sh` (branch `docs-adr-changelog`) | Undecided | Architecture records and their helper script; which ones move to the engine is Open question 6 |
+
+```mermaid
+flowchart LR
+  subgraph Engine["Public engine repo (clone)"]
+    S[bin/research]
+    D[agents/ defaults]
+    R[runners.json]
+    T[templates/workspace/]
+  end
+  subgraph WS["Workspace (owner: this repo, public)"]
+    M[research.json marker]
+    G[GOALS.md / TOPICS.md]
+    F[findings/ sources/]
+    O[agents/ overrides, optional]
+    A[AGENTS.md map]
+  end
+  S -- "finds via --workspace, RESEARCH_WORKSPACE or cwd walk-up" --> M
+  S -- "reads first, per file" --> O
+  O -. "missing file falls back to" .-> D
+  T -- "bin/research init copies" --> WS
+```
+
+### Locating the workspace
+
+The script resolves two roots: `ENGINE`, from the script's own real path (as `ROOT` is today), and
+`WORKSPACE`, by the first rule that matches:
+
+1. `--workspace <folder>` on the command line.
+2. `RESEARCH_WORKSPACE` in the environment.
+3. The nearest folder at or above the current directory that holds `research.json`.
+
+If none matches, the command stops with `error: no workspace found; run bin/research init <folder>
+or pass --workspace`. `research.json` is the marker because a common filename such as `AGENTS.md`
+or `TOPICS.md` could match an unrelated folder; it holds `{"version": 1}` so a later format change
+can be detected. The `RESEARCH_ROOT` override is removed; tests use `--workspace` instead.
+
+The script is meant to be put on `PATH` (a symlink to `bin/research`), so the owner can run
+`research rank` from inside the workspace.
+
+### Overrides
+
+Each engine file the script reads from `agents/`, plus `runners.json`, resolves per file: the
+workspace's copy if it exists, otherwise the engine's. There is no merging inside a file. A new
+command, `bin/research where`, prints each resolved path and whether it is an override, so a user
+can see why an agent behaves differently from the defaults. `init` copies no procedures, so a
+workspace receives engine updates until it chooses to override a file.
+
+### Navigation and the map
+
+The workspace owns its map: `init` copies `templates/workspace/AGENTS.md` into the workspace, with
+a `CLAUDE.md` that points to it. The map describes the workspace (goals, topics, findings) and says
+where procedures live with a stable phrase, "Procedures: run `research where` or read the paths in
+the prompt", rather than a path.
+
+`run_navigate` keeps running the agent CLI with the workspace as its working directory. It already accepts extra readable folders (`ask --dir`, passed with the runner's `add_dir_flag`); the change reuses that path to add:
+
+- the engine's `agents/` folder as an extra readable folder (`--add-dir` for Claude; Codex's
+  read-only sandbox is expected to read outside the working directory, an assumption checked by
+  the Codex manual check under Validation), only when at least one procedure resolves to the engine;
+- one line at the start of the prompt listing the resolved procedure paths, so `Follow
+  agents/apply/AGENTS.md` works whether the file is an override or a default.
+
+A user who opens the workspace in Claude Code or Codex directly gets the map but not the prompt
+line; the map's pointer to `research where` covers that case.
+
+The engine repository gets its own short `AGENTS.md`/`CLAUDE.md` for people changing the engine,
+pointing to `docs/development.md`.
+
+### Scaffolding with `init`
+
+`bin/research init <folder>` creates the folder if missing, leaves a folder that already has
+`research.json` unchanged (prints that it is already a workspace and exits 0, so a rerun is safe), and copies `templates/workspace/`:
+`research.json`, `AGENTS.md`, `CLAUDE.md`, a blank `GOALS.md` with headings and prompts, an empty
+`TOPICS.md` with `## Ranked`, `## Inbox`, `## Done`, and a `.gitignore` for `sources/`, `.DS_Store`, `.env` and
+`TOPICS.proposed.md`. It prints the next commands: edit `GOALS.md`, then `research ingest <url>`.
+It does not run `git init`; the README says why history is worth having.
+
+## Migration
+
+The owner's workspace is this repository; the engine moves out.
+
+1. Merge the open folder-agents pull request, so the split starts from the current engine.
+2. In this repository, on a feature branch: add workspace resolution, overrides, `where`, `init`,
+   `templates/workspace/`, and the tests below. The repository keeps working as both engine and
+   workspace during this step because it gains a `research.json`.
+3. Create the public repository with no history: copy only the engine paths from the
+   classification table into a new folder, review each file for owner content and personal mentions (README example
+   path, ADRs), commit once with the owner's GitHub noreply address as author, and push.
+4. In this repository, on a second branch: delete the engine paths, keep content and
+   `research.json`, replace `README.md` with a short note on where the engine lives and how to run
+   it against this folder.
+5. The owner clones the engine, puts `bin/research` on `PATH`, and runs `research where` and
+   `research rank` from this repository to confirm it works.
+
+Nothing in this repository's history is rewritten, and it stays public, so its rulesets keep working.
+
+## Options considered for where the workspace lives
+
+The design above keeps the owner's workspace in option 1. These were the alternatives compared. Option 1 works public or private; on GitHub Free, only the public form keeps rulesets.
+
+| | 1. Separate Git repo (recommended) | 2. Plain folder backed by Dropbox | 3. Database or hosted store |
+| --- | --- | --- | --- |
+| Privacy | Owner's choice; public keeps free rulesets; transcripts stay local (ignored) | Private to the Dropbox account | Depends on the provider; another party holds the data |
+| Backup | Every push; plus any local backup | Continuous, with Dropbox's file version history | Provider-managed |
+| History | Full Git history, diffs of every ranking accepted | Per-file versions only, for the plan's retention window; no commit grouping | Only if built |
+| Any agent CLI can navigate it | Yes: plain files | Yes, if files are kept downloaded locally | No: agents read files with `Read`/`Grep`; a store needs export or a connector |
+| Setup for a public user | `bin/research init`, then `git init` if they want history | `bin/research init` into a synced folder | Service, schema, credentials |
+| Sync conflicts | Explicit merges; rare for one person | Silent "conflicted copy" files when two machines edit offline | Handled by the store |
+| Fits `GOALS.md` | Yes | Yes | No: "Hosted services" is listed as not a priority |
+
+### Git inside Dropbox
+
+Running a Git repository in a Dropbox folder is a known source of corruption (reported widely; not
+tested here). Dropbox syncs each file separately and not atomically, so another machine can see a
+`.git` folder mid-write; edits on two machines produce "conflicted copy" files inside `.git/refs`
+or the index; and on macOS, Dropbox's online-only files can make objects look present but not yet
+downloaded, which breaks Git and an agent's `Read`. For one machine the risk is low but not zero.
+
+Option 2 is safe when it stays a plain folder **without** Git, or when the Git working tree lives
+outside Dropbox and only a `git bundle` or a bare repository pushed from one machine sits inside
+it. Both give up something option 1 has for free, so option 2 is offered as a fallback for public
+users who do not want GitHub, not as the owner's setup.
+
+### A database or hosted store
+
+The navigation design depends on an agent CLI opening plain files. A database would need an export
+step or a connector before any agent could read it, adds a service and credentials to maintain, and
+solves sharing and search problems the owner has ruled out of scope. Revisit only if the workspace
+outgrows `Grep` (thousands of findings) or several people must share one.
+
+### Turning this repository into the engine instead
+
+Keeping this repository as the engine and moving content out would carry the owner's content in the
+engine's history, unless every branch were rewritten (`git filter-repo` over paths and author email)
+and force-pushed. A fresh engine repository needs no rewrite, and the content keeps its history
+where it is.
+
+## Implementation plan
+
+- [ ] Merge the folder-agents pull request (owner)
+- [ ] Split `ROOT` into `ENGINE` and `WORKSPACE`; add `--workspace`, `RESEARCH_WORKSPACE`, walk-up to `research.json`, and the no-workspace error
+- [ ] Resolve `agents/RULES.md`, `agents/<name>/AGENTS.md` and `runners.json` per file, workspace first
+- [ ] Add `bin/research where`
+- [ ] Add `bin/research init` and `templates/workspace/`
+- [ ] In `run_navigate`, add the engine `agents/` folder as a readable folder and the resolved-paths prompt line
+- [ ] Reword `agents/apply/AGENTS.md` step 2 so it does not assume the engine and workspace share a folder
+- [ ] Write the engine's developer map (`AGENTS.md`, `CLAUDE.md`) and rewrite `README.md` for a public user
+- [ ] Replace `RESEARCH_ROOT` in tests with `--workspace`; add the tests under Validation
+- [ ] Create the public engine repository from a fresh copy (owner names it)
+- [ ] Remove engine files from this repository and add its workspace README
+
+## Validation
+
+Tests live in `tests/test_research.py` and use the fake agent and fake transcript tool, so they need
+no network or model. Run `python3 -m unittest discover -s tests`.
+
+| Behavior | Test asserts |
+| --- | --- |
+| Workspace by flag, by env, by walk-up from a subfolder | `rank` writes `TOPICS.proposed.md` in that workspace and nothing in the engine folder |
+| No workspace | Exit 1 with the `init` hint; no files written |
+| Procedure override | A workspace `agents/extractor/AGENTS.md` text reaches the fake agent's prompt; without it the engine default does |
+| `runners.json` override | A workspace runner name is accepted |
+| `init` | Creates the listed files; a second run changes nothing and says so; `ingest` then works in the new folder |
+| `where` | Prints override versus default for each file |
+| Navigate | The fake navigate command receives the engine `agents/` folder and the resolved-paths line |
+
+Manual checks, done once by the owner after migration:
+
+- `research ask "What should I research next?"` from this repository answers from its `TOPICS.md`,
+  under both Claude and Codex.
+- Under Codex, `research ask "Follow agents/apply/AGENTS.md ..."` from a workspace with no
+  overrides quotes the engine's apply procedure, which shows Codex can read the engine folder. If
+  it cannot, the runner needs an extra-folder flag in `runners.json`.
+- `git log --all` in the public repository shows one commit and no personal email address.
+
+## Documentation impact
+
+| Doc | Update |
+| --- | --- |
+| `README.md` (engine) | Rewrite for a public user: install, `init`, workspace lookup, overrides, `where` |
+| `docs/development.md` | Add how the script resolves the engine and workspace roots and overrides; update the navigation bullet, which says the CLI runs "in this folder", to say it runs in the workspace |
+| `AGENTS.md`, `CLAUDE.md` (engine) | Become a developer map |
+| `templates/workspace/AGENTS.md` | New: the research map every workspace starts from |
+| `README.md` (this repository after migration) | Short: where the engine is, how to run it here |
+
+## Risks
+
+- An override of `extractor` or `prioritizer` that changes the output format breaks quote checks or
+  topic parsing silently. Mitigation: `where` marks overrides; the README names the formats the
+  script parses.
+- An engine update that changes a procedure's output format will not reach a workspace that
+  overrode that file. Proposed to accept, since merging Markdown procedures would add the kind of
+  machinery `GOALS.md` asks to avoid ("not a platform to maintain"). Open question 7.
+- Owner content could reach the engine repository through a careless copy. Mitigation: step 3 copies an
+  explicit path list, not "everything except content", and the owner reviews the single commit.
+
+## Open questions
+
+1. **Repository names.** Publish the engine under the owner's GitHub account with the clean name
+   (for example `research-bots`) and rename this repository (for example `research-workspace`)?
+   Recommendation: yes. GitHub redirects the old URL after a rename.
+2. **Keep the research repository public.** Recommendation: yes. It keeps rulesets on GitHub Free,
+   and the owner does not need the research private. Going private later would need a paid plan to
+   keep the bot guarded.
+3. **Where engine plans live.** The plan store now lives on this repository's `repo-plans` branch.
+   Keep engine plans there, or start a plan store on the engine repository? Recommendation: start one
+   on the engine repository when implementation starts, so engine plans travel with the engine;
+   keep research plans here.
+4. **Transcript backup.** `sources/` stays out of Git (size, and third-party text). Accept that a
+   lost machine means re-fetching transcripts, or also back `sources/` up with Dropbox or Time
+   Machine? Recommendation: accept re-fetching; `ingest` already caches by video id.
+5. **Quotes in published examples.** Ship the engine with no example findings, or with one
+   example built from a video whose licence allows it? Recommendation: no example findings at first.
+6. **ADRs and changelog.** The `docs-adr-changelog` branch holds architecture records written for
+   this repository. Copy them to the engine after review, or start the engine without them?
+   Recommendation: copy ADR 0006 (the current design) and leave the Mastra-era records here.
+7. **Overrides do not receive engine updates.** A workspace that overrides a procedure keeps its
+   copy when the engine's version changes. Accept that, with `research where` showing which files
+   are overrides? Recommendation: accept; merging Markdown procedures adds machinery the goals rule
+   out.
