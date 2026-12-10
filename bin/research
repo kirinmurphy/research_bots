@@ -37,8 +37,8 @@ def load_config(root):
     return json.loads((root / "runners.json").read_text())
 
 
-def resolve_command(config, runner, agent, output_file):
-    """Fill a runner's command template for one agent.
+def resolve_command(config, runner, agent, output_file, mode="command"):
+    """Fill one of a runner's command templates for one agent.
 
     An empty model drops the model argument and the flag before it, so the
     CLI falls back to its own default model.
@@ -46,10 +46,12 @@ def resolve_command(config, runner, agent, output_file):
     runners = config["runners"]
     if runner not in runners:
         raise ResearchError(f"Unknown runner '{runner}'. Known: {', '.join(sorted(runners))}")
+    if mode not in runners[runner]:
+        raise ResearchError(f"Runner '{runner}' has no '{mode}' command in runners.json")
     models = runners[runner].get("models", {})
     model = models.get(agent, models.get("default", ""))
     argv = []
-    for part in runners[runner]["command"]:
+    for part in runners[runner][mode]:
         if "{model}" in part and not model:
             if argv and argv[-1].startswith("-"):
                 argv.pop()
@@ -72,29 +74,54 @@ def strip_outer_fence(text):
     return match.group(1) if match else text.strip()
 
 
+def execute(argv, prompt, cwd, output_file, label, runner):
+    try:
+        result = subprocess.run(
+            argv, input=prompt, text=True, capture_output=True,
+            cwd=cwd, timeout=AGENT_TIMEOUT_SECONDS,
+        )
+    except FileNotFoundError:
+        raise ResearchError(f"Runner '{runner}' needs '{argv[0]}', which is not installed")
+    if result.returncode != 0:
+        tail = (result.stderr or result.stdout).strip()[-1500:]
+        raise ResearchError(f"{label} failed under {runner} (exit {result.returncode}):\n{tail}")
+    answer = output_file.read_text() if output_file.exists() else result.stdout
+    answer = strip_outer_fence(answer)
+    if not answer:
+        raise ResearchError(f"{label} returned an empty answer under {runner}")
+    return answer
+
+
 def run_agent(root, config, runner, agent, input_text):
-    """Run one agent and return (answer, model label)."""
+    """Scripted step: send the agent's instructions and input, with no tools.
+
+    Returns (answer, model label). An empty working directory keeps the CLI
+    from loading this repo's own instruction files on top of the agent's.
+    """
     prompt = compose_prompt(root, agent, input_text)
-    # An empty working directory keeps the CLI from loading this repo's own
-    # instruction files on top of the agent's.
     with tempfile.TemporaryDirectory() as work:
         output_file = Path(work) / "last-message.md"
         argv, model = resolve_command(config, runner, agent, output_file)
-        try:
-            result = subprocess.run(
-                argv, input=prompt, text=True, capture_output=True,
-                cwd=work, timeout=AGENT_TIMEOUT_SECONDS,
-            )
-        except FileNotFoundError:
-            raise ResearchError(f"Runner '{runner}' needs '{argv[0]}', which is not installed")
-        if result.returncode != 0:
-            tail = (result.stderr or result.stdout).strip()[-1500:]
-            raise ResearchError(f"{agent} failed under {runner} (exit {result.returncode}):\n{tail}")
-        answer = output_file.read_text() if output_file.exists() else result.stdout
-    answer = strip_outer_fence(answer)
-    if not answer:
-        raise ResearchError(f"{agent} returned an empty answer under {runner}")
-    return answer, model
+        return execute(argv, prompt, work, output_file, agent, runner), model
+
+
+def run_navigate(root, config, runner, question, extra_dirs=()):
+    """Navigation: run the CLI inside the repo with read-only tools.
+
+    The CLI starts from the AGENTS.md map and opens only what the question
+    needs. Returns (answer, model label).
+    """
+    with tempfile.TemporaryDirectory() as work:
+        output_file = Path(work) / "last-message.md"
+        argv, model = resolve_command(config, runner, "ask", output_file, mode="navigate")
+        add_dir = config["runners"][runner].get("add_dir_flag")
+        if add_dir:
+            for folder in extra_dirs:
+                argv[1:1] = [add_dir, str(folder)]
+        prompt = question
+        if extra_dirs:
+            prompt += "\n\nYou may also read these folders: " + ", ".join(str(d) for d in extra_dirs)
+        return execute(argv, prompt, root, output_file, "ask", runner), model
 
 
 # Transcripts --------------------------------------------------------------
@@ -128,7 +155,17 @@ def fetch_transcript(root, url):
         if result.returncode != 0 or not path.exists():
             tail = (result.stderr or result.stdout).strip()[-800:]
             raise ResearchError(f"No transcript for {vid}:\n{tail}")
-    return vid, path, path.read_text()
+    text = path.read_text()
+    if any(len(line) > 1000 for line in text.splitlines()):
+        text = one_sentence_per_line(text)
+        path.write_text(text)
+    return vid, path, text
+
+
+def one_sentence_per_line(text):
+    """Break a transcript into sentence lines, so an agent can search it and
+    read a quote in context. The quote check ignores line breaks."""
+    return re.sub(r"(?<=[.?!])\s+(?=[A-Z\[>])", "\n", " ".join(text.split())) + "\n"
 
 
 # Findings -----------------------------------------------------------------
@@ -211,7 +248,8 @@ def cmd_ingest(args, root, config):
         )
         checks = check_quotes(answer, transcript)
         found = sum(ok for _, ok in checks)
-        check_lines = [f"{found} of {len(checks)} quotes found in the transcript."]
+        check_lines = [f"{found} of {len(checks)} quotes found in the transcript (ignoring case and punctuation). "
+                       "This shows the video said it, not that it is true."]
         check_lines += [f'- ✗ not found: "{quote}"' for quote, ok in checks if not ok]
         out_path.write_text(
             f"# Video {vid}\n\n"
@@ -231,6 +269,9 @@ def cmd_rank(args, root, config):
     current = topics_path.read_text()
     findings = sorted((root / "findings" / "videos").glob("*.md"))
     blocks = [f"## TOPICS.md\n\n{current}"]
+    goals = root / "GOALS.md"
+    if goals.exists():
+        blocks.insert(0, f"## GOALS.md\n\n{goals.read_text()}")
     blocks += [f"## findings/videos/{path.name}\n\n{path.read_text()}" for path in findings]
     print(f"rank {len(topic_names(current))} topics from {len(findings)} findings with {args.runner} ...", flush=True)
     answer, model = run_agent(root, config, args.runner, "prioritizer", "\n\n".join(blocks))
@@ -249,6 +290,28 @@ def cmd_rank(args, root, config):
     for link in sorted(set(invented)):
         print(f"warning: link to a missing file: {link}")
     print("review it, then run: bin/research accept")
+
+
+def cmd_ask(args, root, config):
+    extra_dirs = [Path(d).expanduser().resolve() for d in args.dir]
+    for folder in extra_dirs:
+        if not folder.is_dir():
+            raise ResearchError(f"Not a folder: {folder}")
+    print(f"ask via {args.runner} ...", file=sys.stderr, flush=True)
+    question = args.question
+    if args.save:
+        question += (f"\n\nYour reply is saved as {args.save} as it is. Reply with only that "
+                     "document: no offer to save it and no closing remarks.")
+    answer, model = run_navigate(root, config, args.runner, question, extra_dirs)
+    if not args.save:
+        print(answer)
+        return
+    out_path = root / args.save
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        f"<!-- Asked {today()} via {args.runner} ({model}): {args.question} -->\n\n{answer}\n"
+    )
+    print(f"wrote {args.save}")
 
 
 def cmd_accept(args, root, config):
@@ -270,6 +333,11 @@ def main(argv=None):
     ingest.add_argument("--refresh", action="store_true", help="redo videos that already have findings")
     ingest.set_defaults(func=cmd_ingest)
     commands.add_parser("rank", help="propose a new TOPICS.md ranking").set_defaults(func=cmd_rank)
+    ask = commands.add_parser("ask", help="answer a question by navigating this folder (read-only)")
+    ask.add_argument("question")
+    ask.add_argument("--dir", action="append", default=[], help="another folder the agent may read")
+    ask.add_argument("--save", help="write the answer to this path instead of printing it")
+    ask.set_defaults(func=cmd_ask)
     commands.add_parser("accept", help="replace TOPICS.md with the proposal").set_defaults(func=cmd_accept)
     args = parser.parse_args(argv)
     try:

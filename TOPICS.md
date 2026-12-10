@@ -16,5 +16,10 @@ The research queue. `bin/research ingest` adds candidate topics to the Inbox. `b
 - Agent sandboxing — what sandbox model (code mode, stateless code execution) safely lets agents write and run their own code? ([H9fsxdK-NeQ](findings/videos/H9fsxdK-NeQ.md))
 - Agent result caching — when should LLM and tool-call results be cached across runs, and how does it interact with non-determinism? ([H9fsxdK-NeQ](findings/videos/H9fsxdK-NeQ.md))
 - Multi-agent architecture — how many agent tiers are justified, and when does coordinator-layer deduplication pay off? ([H9fsxdK-NeQ](findings/videos/H9fsxdK-NeQ.md))
+- Context file architecture — what structure and size for `agents.md`/`claude.md` map files and linked context files gives reliable results across models? ([KLRIjQHptxo](findings/videos/KLRIjQHptxo.md))
+- Agent vs. folder-based workflows — when do custom agents or multi-agent systems outperform a single model navigating a structured folder? ([KLRIjQHptxo](findings/videos/KLRIjQHptxo.md))
+- Model portability — how much do output quality and behavior vary when the same folder is used with different models and harnesses? ([KLRIjQHptxo](findings/videos/KLRIjQHptxo.md))
+- Shared AI workspaces — how can teams safely share a file-based context layer with permissions, versioning, and conflict handling (Google Drive, Git, dedicated platforms)? ([KLRIjQHptxo](findings/videos/KLRIjQHptxo.md))
+- MCP connectors — which built-in connectors can replace custom automations, and what are the security and control tradeoffs? ([KLRIjQHptxo](findings/videos/KLRIjQHptxo.md))
 
 ## Done

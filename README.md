@@ -28,6 +28,18 @@ bin/research accept
 
 You can also add topics to the Inbox by hand, in the same `- Name — question` form.
 
+## Ask questions and apply findings
+
+```bash
+bin/research ask "What should I research next?"
+bin/research ask --dir ~/projects/roborepo --save findings/applied/VIDEO_ID--roborepo.md \
+  "Follow agents/apply/AGENTS.md: apply findings/videos/VIDEO_ID.md to the project in ~/projects/roborepo."
+```
+
+`ask` runs the agent CLI inside this folder with read-only tools. It starts from the `AGENTS.md` map and opens only what the question needs, so the same question works in any tool you open here yourself. `--dir` lets it read another project, and `--save` writes the answer to a file. `GOALS.md` is the lens for every recommendation and ranking, so keep it current.
+
+**Two modes, on purpose:** repeatable steps whose output can be checked (`ingest`, `rank`) are scripted, and the agent gets no tools. Open questions (`ask`) let the agent navigate.
+
 ## Choose the tool and model
 
 Pick a runner per command with `--runner` or the `RUNNER` variable:
@@ -47,8 +59,14 @@ Each findings file records the runner and model that wrote it, so you can compar
 | `agents/RULES.md` | Evidence rules every agent follows |
 | `agents/extractor/AGENTS.md` | What is pulled from a transcript, and the findings format |
 | `agents/prioritizer/AGENTS.md` | How topics are merged and ranked |
+| `agents/apply/AGENTS.md` | How a video's findings are turned into changes for one project |
+| `AGENTS.md` | The map an agent reads first in `ask` mode (`CLAUDE.md` links to it) |
 
-Edits take effect on the next run. Agents receive everything as text and never read or write files themselves; the script does all file handling.
+Edits take effect on the next run. Agents never write files: the script saves all output.
+
+The quote check ignores case and punctuation. It shows the video said something, not that it is true.
+
+**Known limit:** Claude Code runs in safe mode, so only this folder's instructions apply. Codex also loads your global Codex instructions (`~/.codex/AGENTS.md`), which can change its answers.
 
 ## Checks
 

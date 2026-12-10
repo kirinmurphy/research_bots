@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -99,6 +100,20 @@ class UnitTests(unittest.TestCase):
         self.assertLess(twice.index("- B"), twice.index("## Done"))
         self.assertIn("- Old topic — done", twice)
 
+    def test_one_sentence_per_line_keeps_quotes_checkable(self):
+        text = "First point here. Second one? Yes! [music] Third. version 1.5 stays"
+        split = research.one_sentence_per_line(text)
+        self.assertEqual(split.splitlines(), ["First point here.", "Second one?", "Yes!", "[music] Third. version 1.5 stays"])
+        self.assertTrue(research.check_quotes('Quote: "here. Second one"', split)[0][1])
+
+    def test_map_points_only_to_files_that_exist(self):
+        repo_map = (REPO / "AGENTS.md").read_text()
+        self.assertLessEqual(len(repo_map.splitlines()), 40, "keep the AGENTS.md map short")
+        for path in re.findall(r"`([A-Za-z][\w./-]*)`", repo_map):
+            if "<" in path or not re.search(r"[./]", path):
+                continue
+            self.assertTrue((REPO / path).exists(), f"AGENTS.md points to a missing file: {path}")
+
     def test_strip_outer_fence(self):
         self.assertEqual(research.strip_outer_fence("```markdown\n# Topics\n```"), "# Topics")
         self.assertEqual(research.strip_outer_fence("# Topics\n\n```x\ny\n```"), "# Topics\n\n```x\ny\n```")
@@ -174,6 +189,45 @@ class CommandTests(unittest.TestCase):
         self.run_cmd(research.cmd_accept)
         self.assertEqual((self.tmp / "TOPICS.md").read_text(), proposed)
         self.assertFalse((self.tmp / "TOPICS.proposed.md").exists())
+
+    def test_rank_sends_goals_first(self):
+        (self.tmp / "GOALS.md").write_text("# Goals\n\nShip the thing.\n")
+        self.answer.write_text("# Topics\n\n## Ranked\n\n## Inbox\n\n## Done\n")
+        self.run_cmd(research.cmd_rank)
+        prompt = self.prompt_log.read_text()
+        self.assertLess(prompt.index("Ship the thing."), prompt.index("## TOPICS.md"))
+
+    def test_ask_runs_in_repo_with_extra_dirs_and_saves(self):
+        other = self.tmp / "other-project"
+        other.mkdir()
+        self.config["runners"]["fake"]["navigate"] = self.config["runners"]["fake"]["command"]
+        self.config["runners"]["fake"]["add_dir_flag"] = "--add-dir"
+        self.answer.write_text("# Applied\n\nDo less.\n")
+        seen = {}
+        real_execute = research.execute
+
+        def spy(argv, prompt, cwd, output_file, label, runner):
+            seen.update(argv=argv, cwd=cwd)
+            return real_execute([a for a in argv if a not in ("--add-dir", str(other.resolve()))],
+                                prompt, cwd, output_file, label, runner)
+
+        research.execute = spy
+        try:
+            self.run_cmd(research.cmd_ask, question="What applies?", dir=[str(other)],
+                         save="findings/applied/x.md")
+        finally:
+            research.execute = real_execute
+        self.assertEqual(seen["cwd"], self.tmp)
+        self.assertIn(str(other.resolve()), seen["argv"])
+        self.assertIn("You may also read these folders", self.prompt_log.read_text())
+        saved = (self.tmp / "findings/applied/x.md").read_text()
+        self.assertIn("via fake (m1): What applies?", saved)
+        self.assertIn("Do less.", saved)
+
+    def test_ask_requires_a_navigate_command(self):
+        with self.assertRaises(research.ResearchError) as caught:
+            research.run_navigate(self.tmp, self.config, "fake", "q")
+        self.assertIn("no 'navigate' command", str(caught.exception))
 
     def test_failing_runner_reports_its_error(self):
         self.config["runners"]["fake"]["command"] = [sys.executable, "-c", "import sys; sys.exit('boom')"]
