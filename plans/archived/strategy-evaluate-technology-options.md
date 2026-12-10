@@ -1,7 +1,7 @@
 ---
 id: pkxml601
 priority: medium
-next_action: Create a Technology Strategist agent that compares two named tools against documented decision criteria.
+next_action:
 blocked_by: []
 depends_on: []
 related: []
@@ -68,3 +68,7 @@ Document the research evidence rules and provider requirements in `README.md`.
 
 - <https://mastra.ai/docs/guides/overview>
 - <https://openai.github.io/openai-agents-js/>
+
+## Archived
+
+2026-12-10: Superseded by "Keep research agents as Markdown folders and add in-depth topic research" (4neaqoaq). This plan assumed a TypeScript Mastra app, which the project dropped for Markdown agent folders and bin/research. Merged into 4neaqoaq's deep-dive step: a researcher agent with web access that cites sources with dates.
