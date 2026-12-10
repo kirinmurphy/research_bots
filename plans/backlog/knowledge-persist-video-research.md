@@ -3,7 +3,7 @@ id: ynkae8ky
 priority: high
 next_action: Persist validated VideoAnalysis records under knowledge/videos and prove they survive restarts.
 blocked_by: []
-depends_on: ["w6j1t8pq"]
+depends_on: []
 related: []
 reviewed_commit:
 worktree:

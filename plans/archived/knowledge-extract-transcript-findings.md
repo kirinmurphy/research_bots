@@ -1,7 +1,7 @@
 ---
 id: w6j1t8pq
 priority: high
-next_action: Define the VideoAnalysis schema and make the Knowledge Researcher analyze one transcript fixture.
+next_action:
 blocked_by: []
 depends_on: []
 related: []
@@ -67,3 +67,7 @@ Add a short schema example and explain citation limitations in `README.md`.
 ## References
 
 - <https://mastra.ai/docs>
+
+## Archived
+
+2026-12-10: Superseded by "Keep research agents as Markdown folders and add in-depth topic research" (4neaqoaq). This plan assumed a TypeScript Mastra app, which the project dropped for Markdown agent folders and bin/research. Its goal is done another way: the extractor agent writes claims with exact quotes, all unverified, and bin/research checks every quote against the transcript.
