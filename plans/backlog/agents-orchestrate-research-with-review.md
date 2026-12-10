@@ -3,7 +3,7 @@ id: y9gc5tc0
 priority: medium
 next_action: Compose transcript retrieval, knowledge extraction, optional strategist research, and a human review step into one Mastra workflow.
 blocked_by: []
-depends_on: ["1rgsneor", "idt5gnxd"]
+depends_on: ["1rgsneor"]
 related: []
 reviewed_commit:
 worktree:

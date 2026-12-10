@@ -1,7 +1,7 @@
 ---
 id: idt5gnxd
 priority: medium
-next_action: Implement a read-only RoboRepo context snapshot that the strategist can use in one evaluation.
+next_action:
 blocked_by: []
 depends_on: ["pkxml601"]
 related: []
@@ -67,3 +67,7 @@ Document approved repo inputs, privacy limitations, and read-only behavior.
 ## References
 
 - <https://github.com/kirinmurphy/roborepo-alpha>
+
+## Archived
+
+2026-12-10: Superseded by "Keep research agents as Markdown folders and add in-depth topic research" (4neaqoaq). This plan assumed a TypeScript Mastra app, which the project dropped for Markdown agent folders and bin/research. Its goal is done another way: bin/research ask --dir <project> with the apply procedure reads another project read-only. A RoboRepo-specific need can be a new plan.
