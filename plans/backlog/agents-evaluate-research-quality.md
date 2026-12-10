@@ -3,7 +3,7 @@ id: 2h8oxb99
 priority: medium
 next_action: Create a five-video fixture set and a manual evaluation sheet comparing specialized and baseline outputs.
 blocked_by: []
-depends_on: ["y9gc5tc0"]
+depends_on: []
 related: []
 reviewed_commit:
 worktree:

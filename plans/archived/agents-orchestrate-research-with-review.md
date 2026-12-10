@@ -1,7 +1,7 @@
 ---
 id: y9gc5tc0
 priority: medium
-next_action: Compose transcript retrieval, knowledge extraction, optional strategist research, and a human review step into one Mastra workflow.
+next_action:
 blocked_by: []
 depends_on: []
 related: []
@@ -81,3 +81,7 @@ Add a simple workflow diagram and operating instructions to `README.md`.
 
 - <https://mastra.ai/docs/workflows/overview>
 - <https://mastra.ai/docs/studio/overview>
+
+## Archived
+
+2026-12-10: Superseded by "Keep research agents as Markdown folders and add in-depth topic research" (4neaqoaq). This plan assumed a TypeScript Mastra app, which the project dropped for Markdown agent folders and bin/research. Merged into 4neaqoaq: rank then accept is the review gate, and the owner's choice of topic for a deep dive is the second gate.
