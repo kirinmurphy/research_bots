@@ -3,7 +3,7 @@ id: pkxml601
 priority: medium
 next_action: Create a Technology Strategist agent that compares two named tools against documented decision criteria.
 blocked_by: []
-depends_on: ["ynkae8ky"]
+depends_on: []
 related: []
 reviewed_commit:
 worktree:

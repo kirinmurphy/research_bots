@@ -1,7 +1,7 @@
 ---
 id: ynkae8ky
 priority: high
-next_action: Persist validated VideoAnalysis records under knowledge/videos and prove they survive restarts.
+next_action:
 blocked_by: []
 depends_on: []
 related: []
@@ -67,3 +67,7 @@ Describe `knowledge/videos/` as the research source of truth in `README.md`.
 ## References
 
 - <https://mastra.ai/docs/storage>
+
+## Archived
+
+2026-12-10: Superseded by "Keep research agents as Markdown folders and add in-depth topic research" (4neaqoaq). This plan assumed a TypeScript Mastra app, which the project dropped for Markdown agent folders and bin/research. Its goal is done another way: findings/videos/<id>.md is the durable, framework-free record; ingest skips existing files and --refresh redoes one.

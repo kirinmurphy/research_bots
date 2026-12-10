@@ -3,7 +3,7 @@ id: 1rgsneor
 priority: medium
 next_action: Build a report command that groups existing video themes and produces a transparent top-three exploration list.
 blocked_by: []
-depends_on: ["ynkae8ky"]
+depends_on: []
 related: []
 reviewed_commit:
 worktree:
