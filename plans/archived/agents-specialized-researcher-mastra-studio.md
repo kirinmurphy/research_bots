@@ -1,7 +1,7 @@
 ---
 id: io239qp2
 priority: none
-next_action: Scaffold the Mastra app at the repository root, strip the example agent and tools, and add a Vitest test script.
+next_action:
 blocked_by: []
 depends_on: []
 related: ["12v3ljqo", "w6j1t8pq", "pkxml601", "y9gc5tc0"]
@@ -207,3 +207,7 @@ Can you show how changing only `AGENT.md` changes the agent's response to the sa
 - <https://mastra.ai/docs/agents/overview>
 - <https://mastra.ai/reference/agents/agent>
 - <https://mastra.ai/docs/getting-started/installation>
+
+## Archived
+
+2026-12-10: Abandoned: the project dropped Mastra as its agent runtime and rebuilt the repository as folder-based Markdown agents plus a small Python script (kirinmurphy/research_bots#2), so this plan's Mastra Studio app no longer fits. The plan had reached review before archiving; its 33 unmerged commits stay on branch agents-specialized-researcher-mastra-studio, in worktree ~/.worktrees/research-bots/agents-specialized-researcher-mastra-studio.

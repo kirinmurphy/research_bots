@@ -3,7 +3,7 @@ id: 12v3ljqo
 priority: high
 next_action: Wrap the installed yt-transcript-cli executable with one typed getTranscript function and a fixture test.
 blocked_by: []
-depends_on: ["io239qp2"]
+depends_on: []
 related: []
 reviewed_commit:
 worktree:
