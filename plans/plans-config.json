@@ -2,5 +2,10 @@
   "schemaVersion": 1,
   "worktreeRoot": "/Users/esteban/.worktrees",
   "worktreeRepoName": "research-bots",
-  "namespaces": {}
+  "namespaces": {
+    "ingest": "Video intake, transcripts, timestamps, and source metadata.",
+    "knowledge": "Topics, technologies, claims, deduplication, and search.",
+    "strategy": "Repository context, technology evaluation, recommendations, and exploration priorities.",
+    "agents": "Shared agent runtime, tools, memory, and orchestration."
+  }
 }
