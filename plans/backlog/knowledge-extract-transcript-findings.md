@@ -3,7 +3,7 @@ id: w6j1t8pq
 priority: high
 next_action: Define the VideoAnalysis schema and make the Knowledge Researcher analyze one transcript fixture.
 blocked_by: []
-depends_on: ["12v3ljqo"]
+depends_on: []
 related: []
 reviewed_commit:
 worktree:
