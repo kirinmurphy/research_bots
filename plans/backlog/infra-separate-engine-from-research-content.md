@@ -1,9 +1,9 @@
 ---
 id: v0m2qogb
-next_action: Every open question is answered; run /plan-promote on this plan to refine its checklist and move it to ready.
+next_action: Once the owner merges the folder-agents pull request into main (resolving its AGENTS.md conflict as Migration step 1 describes), run /plan-execute on this plan.
 blocked_by: []
 depends_on: []
-related: []
+related: ["4neaqoaq"]
 reviewed_commit: bcd4652
 worktree:
 ---
@@ -41,6 +41,14 @@ The owner researches software practices from YouTube videos. The repository was 
 Mastra app into Markdown agent folders and one standard-library Python script (branch `folder-agents-research`, open as pull request kirinmurphy/research_bots#2 into `main`). The design principles already
 decided are: harness- and model-agnostic, plain files over platforms, scripted steps for
 repeatable checkable work, read-only navigation for open questions, and owner approval of rankings.
+
+`main` does not hold the folder agents yet. On 2026-12-11 (`main` at `b442e75`, pull request head
+still `bcd4652`) it held only the architecture records (`docs/adr/`, `scripts/new-adr.sh`,
+`CHANGELOG.md`), a root `AGENTS.md` that tells coding agents to keep the changelog and the
+decision records current, a `CLAUDE.md` that points to it, and `.gitignore`. Merging the pull
+request into that `main` conflicts in one file: both sides added `AGENTS.md` (checked with
+`git merge-tree`). `.gitignore` and `CLAUDE.md` merge cleanly, and the merge does not bring back
+`docs/plans/`, which `main` removed. Migration step 1 says how to resolve the conflict.
 
 The owner wants the engine to be reusable by anyone, separate from their own research. Today both
 live in one root, in the public repository `kirinmurphy/research_bots` (an anonymous request to its
@@ -115,7 +123,7 @@ engine repository. Checked on 2026-12-10 against every commit reachable from `or
 
 ### Proposed classification of every path
 
-The Class column is this plan's proposal, not current behavior. It covers every path tracked on the current branch, plus the architecture records that `main` gained after this branch was cut.
+The Class column is this plan's proposal, not current behavior. It covers every path tracked on `main` once the folder-agents pull request is merged into it (Migration step 1).
 
 | Path | Class | Notes |
 | --- | --- | --- |
@@ -125,7 +133,7 @@ The Class column is this plan's proposal, not current behavior. It covers every 
 | `agents/extractor/AGENTS.md`, `agents/prioritizer/AGENTS.md` | Engine default | Overridable. The output formats are parsed by the script (`## Candidate topics`, `Quote:` lines), so an override that changes them breaks `ingest` |
 | `agents/apply/AGENTS.md` | Engine default | Says "When the target is this folder, also read `docs/development.md`": must be reworded for a workspace |
 | `tests/` | Engine | |
-| `docs/development.md` | Engine | |
+| `docs/development.md` | Engine | After step 1 it also holds the changelog and decision-record upkeep rules moved out of `main`'s `AGENTS.md` |
 | `README.md` | Engine, needs a rewrite | Mentions a local project path in an example |
 | `AGENTS.md`, `CLAUDE.md` | Split | Today they map research content. Engine keeps a developer map; workspace gets the research map from a template |
 | `.gitignore` | Split | Engine ignores `__pycache__/`, `.DS_Store`, `.env`; workspace ignores `sources/`, `TOPICS.proposed.md`, `.DS_Store`, `.env` |
@@ -138,9 +146,10 @@ The Class column is this plan's proposal, not current behavior. It covers every 
 | `templates/workspace/` | Engine (new) | What `init` copies into a new workspace |
 | `examples/workspace/` | Engine (new) | One mock workspace from an invented video |
 | `.github/workflows/` test workflow | Engine (new) | Runs the tests on pull requests, so `roborepo protect` can require it |
-| `docs/plans/` | Content | Present on this branch only; `main` removed it once plans moved to the plan store on `repo-plans`. Not copied |
-| `docs/adr/` (all of it), `scripts/new-adr.sh`, `CHANGELOG.md` (on `main`, not yet on this branch) | Content, kept whole | `codethings-research` keeps every ADR, its index and template unchanged, so no link breaks there. Step 5 does not delete them |
-| Copies of ADR 0006, `docs/adr/README.md`, `docs/adr/template.md`, `scripts/new-adr.sh` | Engine | Copied in step 3. 0006's links to ADRs 0002–0005 become links to those files in `codethings-research`; the README index lists only 0006. The engine starts a new `CHANGELOG.md` |
+| `docs/plans/` | Gone | Only on the folder-agents branch; `main` removed it when plans moved to the plan store on `repo-plans`, and merging that branch does not restore it |
+| `docs/adr/` (all of it, including the new 0007), `scripts/new-adr.sh`, `CHANGELOG.md` | Content, kept whole | `codethings-research` keeps every ADR, its index and template unchanged, so no link breaks there. Step 5 does not delete them |
+| `docs/adr/0007-…` | New in step 2 | Records the engine/workspace split; see the Implementation plan |
+| Copies of ADRs 0006 and 0007, `docs/adr/README.md`, `docs/adr/template.md`, `scripts/new-adr.sh` | Engine | Copied in step 3. 0006's links to ADRs 0002–0005 become links to those files in `codethings-research`; the README index lists only 0006 and 0007. The engine starts a new `CHANGELOG.md` |
 
 ```mermaid
 flowchart LR
@@ -216,7 +225,8 @@ line; the map's pointer to `research where` covers that case.
 
 The engine repository gets its own short `AGENTS.md`/`CLAUDE.md` for people changing the engine,
 pointing to `docs/development.md`. It carries the section on keeping `CHANGELOG.md` and the
-decision records current, which today's `AGENTS.md` on `main` holds.
+decision records current, which `main`'s `AGENTS.md` holds today and `docs/development.md` holds
+between steps 1 and 3.
 
 ### Scaffolding with `init`
 
@@ -240,23 +250,32 @@ different ways:
 
 | Step | Repository | Delivered as |
 | --- | --- | --- |
-| 1 | `research_bots` | The existing folder-agents pull request |
+| 1 | `research_bots` | The existing folder-agents pull request, merged by the owner before `/plan-execute` starts |
 | 2 | `research_bots` | This plan's pull request |
-| 3 | `research-bots` (new) | One initial commit pushed by the owner |
-| 4 | — | Owner check |
+| 3 | `research-bots` (new) | One initial commit pushed by the owner, after step 2 merges (Post-merge checks) |
+| 4 | — | Owner check (Post-merge checks) |
 | 5 | `research_bots` | A quick change: one pull request with no plan, since a content repository has no plan store |
 | 6 | Both | Owner actions: set up the engine's plan store, move plans, rename |
 
-1. Merge the open folder-agents pull request, so the split starts from the current engine.
+1. Merge the open folder-agents pull request (kirinmurphy/research_bots#2) into `main`, so the split
+   starts from the current engine. Its `AGENTS.md` conflicts with `main`'s. Resolve it by keeping
+   the research map as the root `AGENTS.md`, moving `main`'s "Keep the changelog and decision
+   records current" section, unchanged, into `docs/development.md`, and adding one map row that
+   sends anyone changing the script, procedures or docs to `docs/development.md` first; the
+   pull request's own `CHANGELOG.md` lines say where the upkeep rules now live. The map
+   stays under the 40 lines `test_map_points_only_to_files_that_exist` allows (28 today), and the
+   tests must pass after the merge.
 2. In this repository, on a feature branch: add workspace resolution, overrides, `where`, `init`,
    `templates/workspace/`, `examples/workspace/`, the reworded apply procedure, the
-   `docs/development.md` update, the tests below, and a `research.json` at the root. The root `AGENTS.md`/`CLAUDE.md` stay the research map, so
+   `docs/development.md` update, the tests below, ADR 0007, the changelog lines, and a
+   `research.json` at the root. The root `AGENTS.md`/`CLAUDE.md` stay the research map, so
    the repository keeps working as both engine and workspace during this step.
-3. Create the public repository `research-bots` with no history: copy only the engine paths from the
+3. After step 2 merges, create the public repository `research-bots` with no history from merged
+   `main`, so only reviewed code reaches it: copy only the engine paths from the
    classification table into a new folder named `research-bots-engine` (not `research-bots`; see
    the folder-name note under step 6), review each file for owner content and personal mentions (README example
    path, ADRs), write the engine's developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and
-   engine `.gitignore` and a new `CHANGELOG.md` in that folder, copy ADR 0006 and the ADR
+   engine `.gitignore` and a new `CHANGELOG.md` in that folder, copy ADRs 0006 and 0007 and the ADR
    tooling with 0006's links to older ADRs pointing at `codethings-research`, point the root map test at the developer map, and add a
    GitHub Actions workflow that runs `python3 -m unittest discover -s tests` on pull requests.
    The owner creates the empty public repository on GitHub (agents cannot create repositories),
@@ -347,7 +366,7 @@ where it is.
 
 ## Implementation plan
 
-- [ ] Merge the folder-agents pull request (owner)
+- [ ] Confirm the folder-agents pull request is merged into `main` with its `AGENTS.md` conflict resolved as Migration step 1 describes, and branch from that `main`; if it is not merged, stop and report, since this plan changes code that only that pull request adds
 - [ ] Split `ROOT` into `ENGINE` and `WORKSPACE`; add `--workspace`, `RESEARCH_WORKSPACE`, walk-up to `research.json`, and the no-workspace error; resolve the workspace before loading `runners.json`, and exempt `init`
 - [ ] Resolve `agents/RULES.md`, `agents/<name>/AGENTS.md` and `runners.json` per file, workspace first
 - [ ] Add `bin/research where`
@@ -359,8 +378,19 @@ where it is.
 - [ ] Pass engine and workspace roots to the command functions in tests, stop copying `agents/` into the temporary folder, copy `TOPICS.md` from `templates/workspace/` instead of the root, and add the tests under Validation
 - [ ] Add the map check of `test_map_points_only_to_files_that_exist` for `templates/workspace/AGENTS.md`; the existing check keeps covering the root research map in this repository
 - [ ] Add `examples/workspace/`: one mock workspace built from an invented video and transcript, like the test fixtures
-- [ ] Create the public engine repository `kirinmurphy/research-bots` from a fresh copy, with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md`, engine `.gitignore`, a new `CHANGELOG.md` and a CI workflow running the tests; the owner creates and pushes it, runs `roborepo git github setup` there, and reruns `roborepo protect` after its first pull request passes CI; point the root map test at the developer map there; copy ADR 0006 and the ADR tooling, relinking 0006's references to the older records
-- [ ] The owner runs `research where` and `research rank` from this repository with the cloned engine
+- [ ] Write ADR 0007 with `scripts/new-adr.sh "Separate the engine from the research workspace"`: two roots, the `research.json` marker, `RESEARCH_ROOT` replaced by `--workspace` and `RESEARCH_WORKSPACE`, per-file overrides with no merging, and the fresh public engine repository; add its row to the index in `docs/adr/README.md`. It extends ADR 0006 and does not supersede it
+- [ ] Add `CHANGELOG.md` lines under `## [Unreleased]`: Added for `init`, `where`, `--workspace`, `RESEARCH_WORKSPACE` and workspace overrides; Removed for `RESEARCH_ROOT`
+
+## Post-merge checks
+
+Migration steps 3 and 4, and the checks that need them, by the owner after this plan's pull request
+merges.
+
+- [ ] Create the public engine repository `kirinmurphy/research-bots` as Migration step 3 describes: a fresh copy of the engine paths into a folder named `research-bots-engine`, its developer map (`AGENTS.md`, `CLAUDE.md`) carrying the upkeep section, public `README.md`, engine `.gitignore`, a new `CHANGELOG.md`, ADRs 0006 and 0007 with the ADR tooling and 0006's links to older records pointing at `codethings-research`, the root map test pointed at the developer map, and a CI workflow running `python3 -m unittest discover -s tests`. Expected: the tests pass in that folder, and `git log --all` there shows one commit and no personal email address. Needs the merge: the copy is taken from merged `main`, so only reviewed code reaches the public repository. Needs a person: agents cannot create GitHub repositories; the owner creates it, commits and pushes, and runs `roborepo git github setup` there.
+- [ ] In `research-bots`, after its first pull request passes CI, the owner runs `roborepo protect` again. Expected: `roborepo protect --check` reports the repository protected, with the test workflow as a required check. Needs the merge: the engine repository exists only after the item above. Needs a person: it changes repository rulesets on GitHub.
+- [ ] The owner clones the engine into `research-bots-engine`, puts its `bin/research` on `PATH`, and runs `research where` and `research rank` from this repository. Expected: `where` lists this repository's `agents/` files and `runners.json` as overrides, and `rank` writes `TOPICS.proposed.md` here. Needs the merge: it runs the engine from the public repository. Needs a person: it uses the owner's agent CLI accounts.
+- [ ] `research ask "What should I research next?"` from this repository, under both Claude and Codex. Expected: the answer cites this repository's `TOPICS.md`. Needs the merge: it runs the cloned engine. Needs a person: it uses the owner's agent CLI accounts and judges the answer.
+- [ ] Under Codex, `research ask "Follow agents/apply/AGENTS.md ..."` from a workspace with no overrides. Expected: the answer quotes the engine's apply procedure, which shows Codex can read the engine folder; if it cannot, the Codex runner needs an extra-folder flag in `runners.json`. Needs the merge: it runs the cloned engine. Needs a person: it uses the owner's Codex account.
 
 ## Follow-ups outside this plan
 
@@ -383,17 +413,11 @@ no network or model. Run `python3 -m unittest discover -s tests`.
 | `init` | Creates the listed files; a second run changes nothing and says so; `ingest` then works in the new folder |
 | `where` | Prints override versus default for each file |
 | Navigate | The fake navigate command receives the engine `agents/` folder and the resolved-paths line |
+| No `RESEARCH_ROOT` | Setting it no longer changes which folder a command reads; only the three workspace rules do |
+| Template map | `templates/workspace/AGENTS.md` stays under 40 lines and names only paths that exist in a freshly initialized workspace |
 
-Manual checks, done once by the owner after migration:
-
-- `research ask "What should I research next?"` from this repository answers from its `TOPICS.md`,
-  under both Claude and Codex.
-- Under Codex, `research ask "Follow agents/apply/AGENTS.md ..."` from a workspace with no
-  overrides quotes the engine's apply procedure, which shows Codex can read the engine folder. If
-  it cannot, the runner needs an extra-folder flag in `runners.json`.
-- In `research-bots`, `roborepo protect --check` reports the repository protected, with the test
-  workflow as a required check, after the second `protect` run.
-- `git log --all` in `research-bots` shows one commit and no personal email address.
+The checks that need the owner's accounts or the public engine repository are under Post-merge
+checks.
 
 ## Documentation impact
 
@@ -404,7 +428,9 @@ Manual checks, done once by the owner after migration:
 | `docs/development.md` | Add how the script resolves the engine and workspace roots and overrides; update the navigation bullet, which says the CLI runs "in this folder", to say it runs in the workspace |
 | `AGENTS.md`, `CLAUDE.md` (engine) | Become a developer map, including the changelog and decision-record upkeep section from `main` |
 | `templates/workspace/AGENTS.md` | New: the research map every workspace starts from |
-| `docs/adr/README.md`, ADR 0006 (engine) | Index lists only ADR 0006; 0006's links to ADRs 0002–0005 point to `codethings-research` |
+| `docs/adr/0007-…`, `docs/adr/README.md` (this repository) | New ADR for the split, and its index row |
+| `CHANGELOG.md` (this repository) | Added and Removed lines for the new commands, the workspace setting and `RESEARCH_ROOT` |
+| `docs/adr/README.md`, ADRs 0006 and 0007 (engine) | Index lists only ADRs 0006 and 0007; 0006's links to ADRs 0002–0005 point to `codethings-research` |
 | `CHANGELOG.md` (engine) | New, starting with the split |
 | `tests/test_research.py` map check | Checks the engine's developer map and the template map instead of today's research map |
 | `README.md` (this repository after migration) | Short: where the engine is, how to run it here |
@@ -437,6 +463,17 @@ Answers from the owner, 2026-12-10:
 - Only ADR 0006, the current design, is copied to the engine, with the ADR tooling;
   `codethings-research` keeps every ADR, including the Mastra-era records. (2026-12-11)
 - A workspace override does not receive engine updates to that file; accepted. (2026-12-11)
+
+Settled during promotion, 2026-12-11:
+
+- The split gets ADR 0007, because it changes a configuration contract (`RESEARCH_ROOT`) and a
+  module boundary, which the repository's ADR rules cover. The engine copies it with 0006: the
+  owner's reason for copying only 0006 was that it is the current design, and 0007 is too.
+- The `AGENTS.md` conflict between the folder-agents pull request and `main` is resolved by moving
+  `main`'s upkeep section into `docs/development.md`, because the research map must stay under 40
+  lines and the engine's developer map takes the section back in step 3.
+- Creating the engine repository and the owner's checks moved from the checklist to Post-merge
+  checks: they copy from merged `main` and need the owner's accounts.
 
 ## Open questions
 
