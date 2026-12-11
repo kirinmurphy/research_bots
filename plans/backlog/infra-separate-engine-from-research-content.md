@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: The owner answers the two open questions at the end of this plan (which ADRs move, whether to accept overrides), then run /plan-promote on this plan.
+next_action: Every open question is answered; run /plan-promote on this plan to refine its checklist and move it to ready.
 blocked_by: []
 depends_on: []
 related: []
@@ -138,7 +138,8 @@ The Class column is this plan's proposal, not current behavior. It covers every 
 | `templates/workspace/` | Engine (new) | What `init` copies into a new workspace |
 | `examples/workspace/` | Engine (new) | One mock workspace from an invented video |
 | `docs/plans/` | Content | Present on this branch only; `main` removed it once plans moved to the plan store on `repo-plans`. Not copied |
-| `docs/adr/`, `CHANGELOG.md`, `scripts/new-adr.sh` (on `main`, not yet on this branch) | Undecided | Architecture records and their helper script; which ones move to the engine is Open question 1 |
+| `docs/adr/` (all of it), `scripts/new-adr.sh`, `CHANGELOG.md` (on `main`, not yet on this branch) | Content, kept whole | `codethings-research` keeps every ADR, its index and template unchanged, so no link breaks there. Step 5 does not delete them |
+| Copies of ADR 0006, `docs/adr/README.md`, `docs/adr/template.md`, `scripts/new-adr.sh` | Engine | Copied in step 3. 0006's links to ADRs 0002–0005 become links to those files in `codethings-research`; the README index lists only 0006. The engine starts a new `CHANGELOG.md` |
 
 ```mermaid
 flowchart LR
@@ -213,7 +214,8 @@ A user who opens the workspace in Claude Code or Codex directly gets the map but
 line; the map's pointer to `research where` covers that case.
 
 The engine repository gets its own short `AGENTS.md`/`CLAUDE.md` for people changing the engine,
-pointing to `docs/development.md`.
+pointing to `docs/development.md`. It carries the section on keeping `CHANGELOG.md` and the
+decision records current, which today's `AGENTS.md` on `main` holds.
 
 ### Scaffolding with `init`
 
@@ -252,15 +254,19 @@ different ways:
 3. Create the public repository `research-bots` with no history: copy only the engine paths from the
    classification table into a new folder, review each file for owner content and personal mentions (README example
    path, ADRs), write the engine's developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and
-   engine `.gitignore` in that folder, point the root map test at the developer map, commit once with the owner's GitHub noreply address as author, and
+   engine `.gitignore` and a new `CHANGELOG.md` in that folder, copy ADR 0006 and the ADR
+   tooling with 0006's links to older ADRs pointing at `codethings-research`, point the root map test at the developer map, commit once with the owner's GitHub noreply address as author, and
    push.
 4. The owner clones the engine, puts its `bin/research` on `PATH`, and runs `research where` and
    `research rank` from this repository. The cloned engine finds this repository through
    `research.json`. Until step 5, `where` lists this repository's own `agents/` files and
    `runners.json` as overrides, because they still exist here; `rank` must work. Step 5 waits
    until it does. After step 5, `where` should show every procedure coming from the engine.
-5. In this repository, as a quick change on a second branch: delete the engine paths, keep content and
-   `research.json`, replace the root `AGENTS.md`/`CLAUDE.md` with the template map, replace
+5. In this repository, as a quick change on a second branch: delete the engine paths (but keep
+   `docs/adr/`, `scripts/new-adr.sh` and `CHANGELOG.md`), keep content and
+   `research.json`, replace the root `AGENTS.md`/`CLAUDE.md` with the template map plus one line saying
+   `docs/adr/` is the record of the engine's design before the split (no upkeep rules: no new ADRs
+   are written here), replace
    `.gitignore` with the workspace one, and replace `README.md` with a short note on where the
    engine lives and how to run it against this folder.
 6. After this plan closes, set up a plan store on the engine repository and move the other
@@ -328,7 +334,7 @@ where it is.
 - [ ] Pass engine and workspace roots to the command functions in tests, stop copying `agents/` into the temporary folder, copy `TOPICS.md` from `templates/workspace/` instead of the root, and add the tests under Validation
 - [ ] Add the map check of `test_map_points_only_to_files_that_exist` for `templates/workspace/AGENTS.md`; the existing check keeps covering the root research map in this repository
 - [ ] Add `examples/workspace/`: one mock workspace built from an invented video and transcript, like the test fixtures
-- [ ] Create the public engine repository `kirinmurphy/research-bots` from a fresh copy, with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and engine `.gitignore`; point the root map test at the developer map there; copy ADRs only as Open question 1 decides
+- [ ] Create the public engine repository `kirinmurphy/research-bots` from a fresh copy, with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md`, engine `.gitignore` and a new `CHANGELOG.md`; point the root map test at the developer map there; copy ADR 0006 and the ADR tooling, relinking 0006's references to the older records
 - [ ] The owner runs `research where` and `research rank` from this repository with the cloned engine
 
 ## Follow-ups outside this plan
@@ -369,8 +375,10 @@ Manual checks, done once by the owner after migration:
 | `README.md` (engine) | Rewrite for a public user: install, `init`, workspace lookup, overrides, `where`, and the output formats the script parses, which an override must keep |
 | `agents/apply/AGENTS.md` (engine) | Step 2 no longer assumes the engine and the target share a folder |
 | `docs/development.md` | Add how the script resolves the engine and workspace roots and overrides; update the navigation bullet, which says the CLI runs "in this folder", to say it runs in the workspace |
-| `AGENTS.md`, `CLAUDE.md` (engine) | Become a developer map |
+| `AGENTS.md`, `CLAUDE.md` (engine) | Become a developer map, including the changelog and decision-record upkeep section from `main` |
 | `templates/workspace/AGENTS.md` | New: the research map every workspace starts from |
+| `docs/adr/README.md`, ADR 0006 (engine) | Index lists only ADR 0006; 0006's links to ADRs 0002–0005 point to `codethings-research` |
+| `CHANGELOG.md` (engine) | New, starting with the split |
 | `tests/test_research.py` map check | Checks the engine's developer map and the template map instead of today's research map |
 | `README.md` (this repository after migration) | Short: where the engine is, how to run it here |
 | `examples/workspace/` (engine) | New: one mock workspace showing goals, topics and one findings file |
@@ -381,8 +389,9 @@ Manual checks, done once by the owner after migration:
   topic parsing silently. Mitigation: `where` marks overrides; the README names the formats the
   script parses.
 - An engine update that changes a procedure's output format will not reach a workspace that
-  overrode that file. Proposed to accept, since merging Markdown procedures would add the kind of
-  machinery `GOALS.md` asks to avoid ("not a platform to maintain"). Open question 2.
+  overrode that file. Accepted by the owner: merging Markdown procedures would add the kind of
+  machinery `GOALS.md` asks to avoid ("not a platform to maintain"). `research where` shows which
+  files are overrides.
 - Owner content could reach the engine repository through a careless copy. Mitigation: step 3 copies an
   explicit path list, not "everything except content", and the owner reviews the single commit.
 
@@ -398,14 +407,10 @@ Answers from the owner, 2026-12-10:
   repository. The other plans in this repository's store, live and archived, move to the engine's.
 - Transcripts are not backed up; a lost machine means re-fetching them.
 - The engine ships one mock example workspace, built from an invented video, and no real findings.
+- Only ADR 0006, the current design, is copied to the engine, with the ADR tooling;
+  `codethings-research` keeps every ADR, including the Mastra-era records. (2026-12-11)
+- A workspace override does not receive engine updates to that file; accepted. (2026-12-11)
 
 ## Open questions
 
-1. **ADRs and changelog.** `main` holds architecture records (`docs/adr/0001`–`0006`) written for
-   this repository. Copy them to the engine after review, or start the engine without them?
-   Recommendation: copy ADR 0006 (the current design) and leave the Mastra-era records here.
-2. **Overrides do not receive engine updates.** An override is a workspace's own copy of one engine
-   procedure file, for example `agents/extractor/AGENTS.md`, used instead of the engine's copy. When
-   the engine later improves that file, the workspace keeps its own copy. Accept that, with
-   `research where` showing which files are overrides? Recommendation: accept; merging Markdown
-   procedures adds machinery the goals rule out.
+None. All were answered; see the Decision Log.
