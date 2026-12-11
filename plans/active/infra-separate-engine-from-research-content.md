@@ -463,6 +463,7 @@ checks.
 
 ### Verification
 
+- CI: no checks reported at 2e77ccb (the repository has no CI workflow; CodeRabbit reviewed 516b7ee only). Local gate at 2e77ccb: `python3 -m unittest discover -s tests` → 44 tests OK. The CodeRabbit fixes in 2e77ccb came after the last Validator pass and were not revalidated.
 - Validation: clean on pass 3 at 516b7ee (fresh-context subagent); 44 tests OK on Python 3.9.6
 - Pass 2 (fresh-context subagent) at 516b7ee: one actionable finding (the post-merge reasons above), fixed in the plan; no code findings; 44 tests OK
 - Pass 1 (fresh-context subagent) at 9d6b5c8: one actionable finding, fixed above; `python3 -m unittest discover -s tests` → 44 tests OK on Python 3.9.6
