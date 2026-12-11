@@ -5,8 +5,10 @@ import io
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from contextlib import redirect_stdout
@@ -279,6 +281,27 @@ class CommandTests(unittest.TestCase):
         self.assertIn("\nInbox: added\n", read(self.tmp / "findings/videos/abcdefghijk.md"))
         out = self.run_cmd(research.cmd_ingest, urls=["abcdefghijk"], refresh=False)
         self.assertIn("use --refresh to redo", out)
+
+    def test_concurrent_inbox_update_waits_for_the_lock_and_keeps_both_topics(self):
+        # Runs the platform's own lock: flock on Unix, msvcrt on Windows.
+        child = (
+            "import importlib.machinery, importlib.util, sys\n"
+            "loader = importlib.machinery.SourceFileLoader('research', sys.argv[1])\n"
+            "spec = importlib.util.spec_from_loader('research', loader)\n"
+            "research = importlib.util.module_from_spec(spec); loader.exec_module(research)\n"
+            "from pathlib import Path\n"
+            "research.update_inbox(Path(sys.argv[2]), ['- Child topic — q'])\n"
+        )
+        with research.topics_lock(self.tmp):
+            proc = subprocess.Popen([sys.executable, "-c", child, str(REPO / "bin" / "research"), str(self.tmp)])
+            time.sleep(0.5)
+            self.assertIsNone(proc.poll(), "the second run must wait while the lock is held")
+            topics = self.tmp / "TOPICS.md"
+            write(topics, research.add_to_inbox(read(topics), ["- Parent topic — q"]))
+        self.assertEqual(proc.wait(timeout=10), 0)
+        final = read(self.tmp / "TOPICS.md")
+        self.assertIn("- Parent topic — q", final)
+        self.assertIn("- Child topic — q", final)
 
     def test_rank_writes_proposal_and_warns_on_dropped_topics_and_bad_links(self):
         (self.tmp / "findings/videos").mkdir(parents=True)
