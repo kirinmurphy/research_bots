@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: Implementation is committed on branch engine-workspace-split; next, the Validation Loop checks it and the pull request is handed off for /plan-review.
+next_action: Run the three Not tested owner checks from the engine-workspace-split worktree (they need your Claude and Codex accounts), then run /plan-review on this plan.
 blocked_by: []
 depends_on: []
 related: ["4neaqoaq"]
@@ -463,6 +463,7 @@ checks.
 
 ### Verification
 
+- Validation: clean on pass 3 at 516b7ee (fresh-context subagent); 44 tests OK on Python 3.9.6
 - Pass 2 (fresh-context subagent) at 516b7ee: one actionable finding (the post-merge reasons above), fixed in the plan; no code findings; 44 tests OK
 - Pass 1 (fresh-context subagent) at 9d6b5c8: one actionable finding, fixed above; `python3 -m unittest discover -s tests` → 44 tests OK on Python 3.9.6
 
