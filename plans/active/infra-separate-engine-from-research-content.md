@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: Once the owner merges the folder-agents pull request into main (resolving its AGENTS.md conflict as Migration step 1 describes), run /plan-execute on this plan.
+next_action: Implementation is committed on branch engine-workspace-split; next, the Validation Loop checks it and the pull request is handed off for /plan-review.
 blocked_by: []
 depends_on: []
 related: ["4neaqoaq"]
@@ -366,20 +366,20 @@ where it is.
 
 ## Implementation plan
 
-- [ ] Confirm the folder-agents pull request is merged into `main` with its `AGENTS.md` conflict resolved as Migration step 1 describes, and branch from that `main`; if it is not merged, stop and report, since this plan changes code that only that pull request adds
-- [ ] Split `ROOT` into `ENGINE` and `WORKSPACE`; add `--workspace`, `RESEARCH_WORKSPACE`, walk-up to `research.json`, and the no-workspace error; resolve the workspace before loading `runners.json`, and exempt `init`
-- [ ] Resolve `agents/RULES.md`, `agents/<name>/AGENTS.md` and `runners.json` per file, workspace first
-- [ ] Add `bin/research where`
-- [ ] Add `research.json` at this repository's root
-- [ ] Update `docs/development.md` for the engine and workspace roots, overrides, and the navigation bullet
-- [ ] Add `bin/research init` and `templates/workspace/`
-- [ ] In `run_navigate`, add the engine `agents/` folder as a readable folder and the resolved-paths prompt line
-- [ ] Reword `agents/apply/AGENTS.md` step 2 so it does not assume the engine and workspace share a folder
-- [ ] Pass engine and workspace roots to the command functions in tests, stop copying `agents/` into the temporary folder, copy `TOPICS.md` from `templates/workspace/` instead of the root, and add the tests under Validation
-- [ ] Add the map check of `test_map_points_only_to_files_that_exist` for `templates/workspace/AGENTS.md`; the existing check keeps covering the root research map in this repository
-- [ ] Add `examples/workspace/`: one mock workspace built from an invented video and transcript, like the test fixtures
-- [ ] Write ADR 0007 with `scripts/new-adr.sh "Separate the engine from the research workspace"`: two roots, the `research.json` marker, `RESEARCH_ROOT` replaced by `--workspace` and `RESEARCH_WORKSPACE`, per-file overrides with no merging, and the fresh public engine repository; add its row to the index in `docs/adr/README.md`. It extends ADR 0006 and does not supersede it
-- [ ] Add `CHANGELOG.md` lines under `## [Unreleased]`: Added for `init`, `where`, `--workspace`, `RESEARCH_WORKSPACE` and workspace overrides; Removed for `RESEARCH_ROOT`
+- [x] Confirm the folder-agents pull request is merged into `main` with its `AGENTS.md` conflict resolved as Migration step 1 describes, and branch from that `main`; if it is not merged, stop and report, since this plan changes code that only that pull request adds
+- [x] Split `ROOT` into `ENGINE` and `WORKSPACE`; add `--workspace`, `RESEARCH_WORKSPACE`, walk-up to `research.json`, and the no-workspace error; resolve the workspace before loading `runners.json`, and exempt `init`
+- [x] Resolve `agents/RULES.md`, `agents/<name>/AGENTS.md` and `runners.json` per file, workspace first
+- [x] Add `bin/research where`
+- [x] Add `research.json` at this repository's root
+- [x] Update `docs/development.md` for the engine and workspace roots, overrides, and the navigation bullet
+- [x] Add `bin/research init` and `templates/workspace/`
+- [x] In `run_navigate`, add the engine `agents/` folder as a readable folder and the resolved-paths prompt line
+- [x] Reword `agents/apply/AGENTS.md` step 2 so it does not assume the engine and workspace share a folder
+- [x] Pass engine and workspace roots to the command functions in tests, stop copying `agents/` into the temporary folder, copy `TOPICS.md` from `templates/workspace/` instead of the root, and add the tests under Validation
+- [x] Add the map check of `test_map_points_only_to_files_that_exist` for `templates/workspace/AGENTS.md`; the existing check keeps covering the root research map in this repository
+- [x] Add `examples/workspace/`: one mock workspace built from an invented video and transcript, like the test fixtures
+- [x] Write ADR 0007 with `scripts/new-adr.sh "Separate the engine from the research workspace"`: two roots, the `research.json` marker, `RESEARCH_ROOT` replaced by `--workspace` and `RESEARCH_WORKSPACE`, per-file overrides with no merging, and the fresh public engine repository; add its row to the index in `docs/adr/README.md`. It extends ADR 0006 and does not supersede it
+- [x] Add `CHANGELOG.md` lines under `## [Unreleased]`: Added for `init`, `where`, `--workspace`, `RESEARCH_WORKSPACE` and workspace overrides; Removed for `RESEARCH_ROOT`
 
 ## Post-merge checks
 
@@ -463,6 +463,18 @@ Answers from the owner, 2026-12-10:
 - Only ADR 0006, the current design, is copied to the engine, with the ADR tooling;
   `codethings-research` keeps every ADR, including the Mastra-era records. (2026-12-11)
 - A workspace override does not receive engine updates to that file; accepted. (2026-12-11)
+
+Made during implementation, 2026-12-11:
+
+- `--runner`'s default is filled in after the workspace is resolved, from one parser, instead of a first-pass `parse_known_args` for `--workspace`. Alternatives: the two-pass parse the plan suggested. Chosen because one parser keeps `--help` and errors in one place, and `init` and `where` can skip loading `runners.json`.
+- `--workspace` and `RESEARCH_WORKSPACE` must name a folder holding a valid `research.json`, not just any folder. Alternative: accept any folder. Chosen because the marker is what makes a folder safe to write findings into; a mistyped path now fails instead of filling an unrelated folder.
+- `research where` runs without loading `runners.json`, so it still works when a workspace's copy is broken, which is when a user most needs it.
+- When the engine's checkout is itself the workspace (this repository until Migration step 5), no file counts as an override. Alternative: report every file as an override there. Chosen because nothing is being replaced, and it keeps `ask` from adding the engine's `agents/` folder twice.
+- The template `.gitignore` also ignores `.research.lock`, the lock file the script creates in the workspace; the plan's list omitted it.
+- The template `CLAUDE.md` is one `@AGENTS.md` import line, not a symlink, so `init` copies it the same way on every platform.
+- The template map test resolves each path as `research where` would (workspace, then engine) and treats `findings/` as generated, because a new workspace has no `agents/` of its own. It still fails on any path that resolves nowhere.
+- `examples/workspace/` keeps its invented transcript in Git (a `.gitignore` exception), so a test can check its quotes; the same test keeps its map files identical to the template.
+- The README was rewritten for a public user in this change rather than in Migration step 3, since it describes commands this change adds; its example project path is now `~/projects/my-app`.
 
 Settled during promotion, 2026-12-11:
 
