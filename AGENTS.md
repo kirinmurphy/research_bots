@@ -14,6 +14,7 @@ This folder turns software videos into checkable findings and decides what to re
 | `agents/<name>/AGENTS.md` | Procedures: `extractor`, `prioritizer`, `apply` |
 | `sources/` | Cached transcripts (not in Git); quote from these exactly |
 | `bin/research`, `runners.json`, `tests/` | The script that runs the repeatable steps; see `docs/development.md` before changing it |
+| `docs/development.md` | Read first before changing the script, procedures or docs, including how to keep `CHANGELOG.md` and `docs/adr/` current |
 
 ## Common requests
 
