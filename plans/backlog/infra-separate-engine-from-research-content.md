@@ -137,6 +137,7 @@ The Class column is this plan's proposal, not current behavior. It covers every 
 | `research.json` | Workspace (new) | Marks a folder as a workspace; added to this repository in Migration step 2 |
 | `templates/workspace/` | Engine (new) | What `init` copies into a new workspace |
 | `examples/workspace/` | Engine (new) | One mock workspace from an invented video |
+| `.github/workflows/` test workflow | Engine (new) | Runs the tests on pull requests, so `roborepo protect` can require it |
 | `docs/plans/` | Content | Present on this branch only; `main` removed it once plans moved to the plan store on `repo-plans`. Not copied |
 | `docs/adr/` (all of it), `scripts/new-adr.sh`, `CHANGELOG.md` (on `main`, not yet on this branch) | Content, kept whole | `codethings-research` keeps every ADR, its index and template unchanged, so no link breaks there. Step 5 does not delete them |
 | Copies of ADR 0006, `docs/adr/README.md`, `docs/adr/template.md`, `scripts/new-adr.sh` | Engine | Copied in step 3. 0006's links to ADRs 0002–0005 become links to those files in `codethings-research`; the README index lists only 0006. The engine starts a new `CHANGELOG.md` |
@@ -252,12 +253,20 @@ different ways:
    `docs/development.md` update, the tests below, and a `research.json` at the root. The root `AGENTS.md`/`CLAUDE.md` stay the research map, so
    the repository keeps working as both engine and workspace during this step.
 3. Create the public repository `research-bots` with no history: copy only the engine paths from the
-   classification table into a new folder, review each file for owner content and personal mentions (README example
+   classification table into a new folder named `research-bots-engine` (not `research-bots`; see
+   the folder-name note under step 6), review each file for owner content and personal mentions (README example
    path, ADRs), write the engine's developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and
    engine `.gitignore` and a new `CHANGELOG.md` in that folder, copy ADR 0006 and the ADR
-   tooling with 0006's links to older ADRs pointing at `codethings-research`, point the root map test at the developer map, commit once with the owner's GitHub noreply address as author, and
-   push.
-4. The owner clones the engine, puts its `bin/research` on `PATH`, and runs `research where` and
+   tooling with 0006's links to older ADRs pointing at `codethings-research`, point the root map test at the developer map, and add a
+   GitHub Actions workflow that runs `python3 -m unittest discover -s tests` on pull requests.
+   The owner creates the empty public repository on GitHub (agents cannot create repositories),
+   commits once with their GitHub noreply address as author, and pushes. Then, inside the new
+   repository, the owner runs `roborepo git github setup`, which invites the bot account and
+   offers `roborepo protect`. `protect` reads required checks from a passing pull request run and
+   leaves the check rule out when there is none, so the owner runs `roborepo protect` again after
+   the engine's first pull request passes CI.
+4. The owner clones the engine into a local folder not named `research-bots` (for example
+   `research-bots-engine`; see the folder-name note under step 6), puts its `bin/research` on `PATH`, and runs `research where` and
    `research rank` from this repository. The cloned engine finds this repository through
    `research.json`. Until step 5, `where` lists this repository's own `agents/` files and
    `runners.json` as overrides, because they still exist here; `rank` must work. Step 5 waits
@@ -269,13 +278,29 @@ different ways:
    are written here), replace
    `.gitignore` with the workspace one, and replace `README.md` with a short note on where the
    engine lives and how to run it against this folder.
-6. After this plan closes, set up a plan store on the engine repository and move the other
-   plans there with `roborepo plans save`, which keeps ids but always files a plan in `backlog/`
-   (RoboRepo has no move command yet): the live `agents-lightweight-orchestration` plan, and the
-   archived records, which are archived again in the new store. This plan stays completed in this
-   repository's store. Then the owner renames this repository to `codethings-research` and stops
-   using its plan store, since a content repository needs none; the `repo-plans` branch stays as a
-   record.
+6. After this plan closes, the owner moves the other plans to the engine. RoboRepo has no move
+   command yet, so each plan is saved into the new store and then archived in the old one:
+   1. Run `/plan-suite-init` in the engine's checkout, so that it runs
+      `roborepo plans init --repo-name research-bots-engine`,
+      with namespaces `ingest`, `knowledge`, `strategy` and `agents`, so the moved filenames stay
+      valid. Folder-name note: RoboRepo names a repository's worktree folder after its
+      `worktreeRepoName`, or after the checkout folder when it has no store. This repository's
+      store already uses `research-bots`, so `~/.worktrees/research-bots` is taken; `plans init`
+      refuses a folder in use, and two repositories sharing one would mix their worktrees.
+   2. For each plan, `roborepo plans show <id>` here, then `roborepo plans save <file>` there.
+      `save` keeps the id but always files the plan in `backlog/`: the live
+      `agents-lightweight-orchestration` plan stays there; each archived record first gets a
+      placeholder `next_action` (backlog requires one), then is archived again in the new store with
+      `/plan-archive`, which clears it. Run `roborepo plans validate` once all are in, then
+      `roborepo plans order place` for the live plan, since order is kept per repository.
+   3. Here, archive the live plan's source copy with the reason "Moved to the research-bots plan
+      store". The archived records need no change here. This plan stays completed here.
+   4. Rename this repository to `codethings-research` on GitHub and update the local remote URL
+      (`git remote set-url origin …`). RoboRepo identifies a repository by its remote, so check
+      that the portal lists it under the new name. Stop using its plan store, since a content
+      repository needs none; the `repo-plans` branch stays as a record. `roborepo protect` keeps
+      its `repo-plans` ruleset there, which is harmless, and the Plans page may show the
+      repository as not set up.
 
 Nothing in this repository's history is rewritten, and it stays public, so its rulesets keep working.
 
@@ -334,7 +359,7 @@ where it is.
 - [ ] Pass engine and workspace roots to the command functions in tests, stop copying `agents/` into the temporary folder, copy `TOPICS.md` from `templates/workspace/` instead of the root, and add the tests under Validation
 - [ ] Add the map check of `test_map_points_only_to_files_that_exist` for `templates/workspace/AGENTS.md`; the existing check keeps covering the root research map in this repository
 - [ ] Add `examples/workspace/`: one mock workspace built from an invented video and transcript, like the test fixtures
-- [ ] Create the public engine repository `kirinmurphy/research-bots` from a fresh copy, with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md`, engine `.gitignore` and a new `CHANGELOG.md`; point the root map test at the developer map there; copy ADR 0006 and the ADR tooling, relinking 0006's references to the older records
+- [ ] Create the public engine repository `kirinmurphy/research-bots` from a fresh copy, with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md`, engine `.gitignore`, a new `CHANGELOG.md` and a CI workflow running the tests; the owner creates and pushes it, runs `roborepo git github setup` there, and reruns `roborepo protect` after its first pull request passes CI; point the root map test at the developer map there; copy ADR 0006 and the ADR tooling, relinking 0006's references to the older records
 - [ ] The owner runs `research where` and `research rank` from this repository with the cloned engine
 
 ## Follow-ups outside this plan
@@ -366,6 +391,8 @@ Manual checks, done once by the owner after migration:
 - Under Codex, `research ask "Follow agents/apply/AGENTS.md ..."` from a workspace with no
   overrides quotes the engine's apply procedure, which shows Codex can read the engine folder. If
   it cannot, the runner needs an extra-folder flag in `runners.json`.
+- In `research-bots`, `roborepo protect --check` reports the repository protected, with the test
+  workflow as a required check, after the second `protect` run.
 - `git log --all` in `research-bots` shows one commit and no personal email address.
 
 ## Documentation impact
