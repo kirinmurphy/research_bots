@@ -16,7 +16,7 @@ The video argues that most agent frameworks, harnesses, and "software factory" t
   Status: unverified
 
 - **Claim:** Coding-agent harnesses deterministically inject a named markdown file (such as `agents.md` or `claude.md`) into the prompt before the model is called.
-  Quote: "when I send this message, before the AI is even called, the harness on my computer says, let me grab that agents.md file and toss it into the context into the prompt."
+  Quote: "before the AI is even called, the harness on my computer says, let me grab that agents.md file and toss it into the context into the prompt."
   Kind: fact
   Status: unverified
 
@@ -36,7 +36,7 @@ The video argues that most agent frameworks, harnesses, and "software factory" t
   Status: unverified
 
 - **Claim:** One cohort, run by three people plus a couple of mid-cohort hires using this folder approach, earned $753,000 in three months.
-  Quote: "with three people and then a couple I hired on during the middle of the cohort, this folder and my effort and where our effort together made $753,000 in three months."
+  Quote: "three people and then a couple I hired on during the middle of the cohort, this folder and my effort and where our effort together made $753,000 in three months."
   Kind: fact
   Status: unverified
 
@@ -51,7 +51,7 @@ The video argues that most agent frameworks, harnesses, and "software factory" t
   Status: unverified
 
 - **Claim:** Using built-in connectors (such as a Gmail MCP) from the chat interface replaces custom email agents or cron-based automations, while keeping the human in the loop.
-  Quote: "instead of going in, making a custom email or creating a cron job or doing some sort of absurd thing, what's more efficient? That or just connecting to my Gmail through a connector?"
+  Quote: "making a custom email or creating a cron job or doing some sort of absurd thing, what's more efficient? That or just connecting to my Gmail through a connector?"
   Kind: recommendation
   Status: unverified
 
@@ -78,4 +78,4 @@ The video argues that most agent frameworks, harnesses, and "software factory" t
 
 ## Quote check
 
-10 of 10 quotes found in the transcript.
+10 of 10 quotes found in the transcript (ignoring case and punctuation). This shows the video said it, not that it is true.

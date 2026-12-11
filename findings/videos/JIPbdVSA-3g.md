@@ -78,4 +78,4 @@ The video is a NotebookLM-generated discussion of Thomas Palmer's lab report com
 
 ## Quote check
 
-10 of 10 quotes found in the transcript.
+10 of 10 quotes found in the transcript (ignoring case and punctuation). This shows the video said it, not that it is true.
