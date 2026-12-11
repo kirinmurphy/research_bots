@@ -129,15 +129,15 @@ first two triggers are not expected soon. Do not add a framework in this plan.
 - Everything this plan adds to the engine is reusable by anyone: no owner account, key, model
   choice or research content in `bin/`, `agents/` or `runners.json`. Sign-ins stay in each CLI,
   keys stay in the owner's environment, and new findings go under `findings/`, which the
-  engine/content split moves to the private workspace.
+  engine/content split moves to the owner's workspace repository.
 - `docs/development.md` records the choice of approach and the framework triggers above, so a later
   reader can tell when to revisit it.
 
 ## Non-goals
 
 - Adding Mastra, LangGraph, Deep Agents or any other framework.
-- Splitting the public engine from the private research content. The draft plan "Publish the
-  research engine and keep research content in a private workspace" (`v0m2qogb`) covers the
+- Separating the reusable engine from the owner's research content. The plan "Separate the reusable
+  research engine from the owner's research content" (`v0m2qogb`) covers the
   `--workspace` flag and the repository split.
 - Unattended or scheduled runs.
 - Calling Claude, OpenAI or Gemini APIs directly.
@@ -324,9 +324,9 @@ The eight backlog plans assumed a TypeScript Mastra app. The owner approved arch
   script writes all output, and a runner gets a `research` template only once its file and shell
   access are confirmed off, so an injected instruction cannot change files. For Claude Code the
   template allows only `WebSearch` and `WebFetch`; for Codex this is not yet confirmed.
-- **The repository is public today** and still holds the owner's research. Findings written before
-  the engine/content split lands are published with the rest of `findings/`; the split moves them
-  out.
+- **Engine and research share one repository until the split lands.** Engine files this plan adds
+  before the split (`agents/researcher/`, new commands, runner entries) must be on the split's list
+  of engine paths, or the fresh engine repository leaves them behind.
 
 ## Open questions
 
