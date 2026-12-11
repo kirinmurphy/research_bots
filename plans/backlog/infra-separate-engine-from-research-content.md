@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: The owner picks the engine repository's name and answers the remaining open questions (ADRs, overrides); then run /plan-promote on this plan.
+next_action: The owner answers the two open questions at the end of this plan (which ADRs move, whether to accept overrides), then run /plan-promote on this plan.
 blocked_by: []
 depends_on: []
 related: []
@@ -101,7 +101,7 @@ under 40 lines and names only paths that exist.
 
 The repository is public, and the owner accepts that. Migration step 3 copies none of it into the
 engine repository. Checked on 2026-12-10 against every commit reachable from `origin`
-(branches `main`, `folder-agents-research`, `docs-adr-changelog`, `repo-plans`):
+(branches `main`, `folder-agents-research`, `repo-plans`):
 
 | Material | Where |
 | --- | --- |
@@ -115,7 +115,7 @@ engine repository. Checked on 2026-12-10 against every commit reachable from `or
 
 ### Proposed classification of every path
 
-The Class column is this plan's proposal, not current behavior. It covers every path tracked on the current branch, plus the engine records that exist only on branch `docs-adr-changelog`.
+The Class column is this plan's proposal, not current behavior. It covers every path tracked on the current branch, plus the architecture records that `main` gained after this branch was cut.
 
 | Path | Class | Notes |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ The Class column is this plan's proposal, not current behavior. It covers every 
 | `templates/workspace/` | Engine (new) | What `init` copies into a new workspace |
 | `examples/workspace/` | Engine (new) | One mock workspace from an invented video |
 | `docs/plans/` | Content | Present on this branch only; `main` removed it once plans moved to the plan store on `repo-plans`. Not copied |
-| `docs/adr/`, `CHANGELOG.md`, `scripts/new-adr.sh` (branch `docs-adr-changelog`) | Undecided | Architecture records and their helper script; which ones move to the engine is Open question 2 |
+| `docs/adr/`, `CHANGELOG.md`, `scripts/new-adr.sh` (on `main`, not yet on this branch) | Undecided | Architecture records and their helper script; which ones move to the engine is Open question 1 |
 
 ```mermaid
 flowchart LR
@@ -226,14 +226,30 @@ It does not run `git init`; the README says why history is worth having.
 
 ## Migration
 
-The owner's workspace is this repository, renamed `codethings-research`; the engine moves out.
+The owner's workspace is this repository, renamed `codethings-research`; the engine moves out to
+a new public repository, `kirinmurphy/research-bots`. That name differs from today's
+`research_bots` (hyphen, not underscore): `https://github.com/kirinmurphy/research-bots` returned
+HTTP 404 on 2026-12-10, so it is free, and the redirect from `research_bots` to
+`codethings-research` keeps working after the rename.
+
+RoboRepo ties a plan to one repository, one worktree and one pull request, so the steps deliver in
+different ways:
+
+| Step | Repository | Delivered as |
+| --- | --- | --- |
+| 1 | `research_bots` | The existing folder-agents pull request |
+| 2 | `research_bots` | This plan's pull request |
+| 3 | `research-bots` (new) | One initial commit pushed by the owner |
+| 4 | — | Owner check |
+| 5 | `research_bots` | A quick change: one pull request with no plan, since a content repository has no plan store |
+| 6 | Both | Owner actions: set up the engine's plan store, move plans, rename |
 
 1. Merge the open folder-agents pull request, so the split starts from the current engine.
 2. In this repository, on a feature branch: add workspace resolution, overrides, `where`, `init`,
    `templates/workspace/`, `examples/workspace/`, the reworded apply procedure, the
    `docs/development.md` update, the tests below, and a `research.json` at the root. The root `AGENTS.md`/`CLAUDE.md` stay the research map, so
    the repository keeps working as both engine and workspace during this step.
-3. Create the public repository with no history: copy only the engine paths from the
+3. Create the public repository `research-bots` with no history: copy only the engine paths from the
    classification table into a new folder, review each file for owner content and personal mentions (README example
    path, ADRs), write the engine's developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and
    engine `.gitignore` in that folder, point the root map test at the developer map, commit once with the owner's GitHub noreply address as author, and
@@ -243,15 +259,17 @@ The owner's workspace is this repository, renamed `codethings-research`; the eng
    `research.json`. Until step 5, `where` lists this repository's own `agents/` files and
    `runners.json` as overrides, because they still exist here; `rank` must work. Step 5 waits
    until it does. After step 5, `where` should show every procedure coming from the engine.
-5. In this repository, on a second branch: delete the engine paths, keep content and
+5. In this repository, as a quick change on a second branch: delete the engine paths, keep content and
    `research.json`, replace the root `AGENTS.md`/`CLAUDE.md` with the template map, replace
    `.gitignore` with the workspace one, and replace `README.md` with a short note on where the
    engine lives and how to run it against this folder.
-6. Set up a plan store on the engine repository and move every plan in this repository's store
-   there, ids unchanged: the live backlog plans (`agents-lightweight-orchestration` and this plan)
-   and the archived records, so the engine keeps its planning history. How RoboRepo moves plans between repositories
-   is being evaluated separately. Then the owner renames this repository to `codethings-research`
-   and retires its plan store, since a content repository needs none.
+6. After this plan closes, set up a plan store on the engine repository and move the other
+   plans there with `roborepo plans save`, which keeps ids but always files a plan in `backlog/`
+   (RoboRepo has no move command yet): the live `agents-lightweight-orchestration` plan, and the
+   archived records, which are archived again in the new store. This plan stays completed in this
+   repository's store. Then the owner renames this repository to `codethings-research` and stops
+   using its plan store, since a content repository needs none; the `repo-plans` branch stays as a
+   record.
 
 Nothing in this repository's history is rewritten, and it stays public, so its rulesets keep working.
 
@@ -310,11 +328,15 @@ where it is.
 - [ ] Pass engine and workspace roots to the command functions in tests, stop copying `agents/` into the temporary folder, copy `TOPICS.md` from `templates/workspace/` instead of the root, and add the tests under Validation
 - [ ] Add the map check of `test_map_points_only_to_files_that_exist` for `templates/workspace/AGENTS.md`; the existing check keeps covering the root research map in this repository
 - [ ] Add `examples/workspace/`: one mock workspace built from an invented video and transcript, like the test fixtures
-- [ ] Create the public engine repository from a fresh copy (owner names it), with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and engine `.gitignore`; point the root map test at the developer map there; copy ADRs only as Open question 2 decides
+- [ ] Create the public engine repository `kirinmurphy/research-bots` from a fresh copy, with its developer map (`AGENTS.md`, `CLAUDE.md`), public `README.md` and engine `.gitignore`; point the root map test at the developer map there; copy ADRs only as Open question 1 decides
 - [ ] The owner runs `research where` and `research rank` from this repository with the cloned engine
-- [ ] Remove engine files from this repository; replace its `AGENTS.md`/`CLAUDE.md` with the template map, its `.gitignore` with the workspace one, and add its workspace README
-- [ ] Set up a plan store on the engine repository (`/plan-suite-init`)
-- [ ] Move every plan, live and archived, to the engine's plan store; rename this repository to `codethings-research` and retire its plan store
+
+## Follow-ups outside this plan
+
+Not checklist items: RoboRepo ties this plan to one pull request in this repository.
+
+- Migration step 5, as a quick change in this repository after the owner's check in step 4.
+- Migration step 6, by the owner after this plan closes.
 
 ## Validation
 
@@ -338,7 +360,7 @@ Manual checks, done once by the owner after migration:
 - Under Codex, `research ask "Follow agents/apply/AGENTS.md ..."` from a workspace with no
   overrides quotes the engine's apply procedure, which shows Codex can read the engine folder. If
   it cannot, the runner needs an extra-folder flag in `runners.json`.
-- `git log --all` in the public repository shows one commit and no personal email address.
+- `git log --all` in `research-bots` shows one commit and no personal email address.
 
 ## Documentation impact
 
@@ -360,7 +382,7 @@ Manual checks, done once by the owner after migration:
   script parses.
 - An engine update that changes a procedure's output format will not reach a workspace that
   overrode that file. Proposed to accept, since merging Markdown procedures would add the kind of
-  machinery `GOALS.md` asks to avoid ("not a platform to maintain"). Open question 3.
+  machinery `GOALS.md` asks to avoid ("not a platform to maintain"). Open question 2.
 - Owner content could reach the engine repository through a careless copy. Mitigation: step 3 copies an
   explicit path list, not "everything except content", and the owner reviews the single commit.
 
@@ -368,23 +390,21 @@ Manual checks, done once by the owner after migration:
 
 Answers from the owner, 2026-12-10:
 
-- This repository, which holds the research, is renamed `codethings-research`. The engine's name
-  is still open.
+- This repository, which holds the research, is renamed `codethings-research`. The engine is a new
+  repository named `research-bots`.
+- The content repository's one-time cleanup (step 5) is a quick change, not a plan.
 - Both repositories stay public, so rulesets keep guarding the bot on GitHub Free.
 - The engine repository gets a plan store; `codethings-research` needs none, as a content
-  repository. Every plan in this repository's store, live and archived, moves to the engine's.
+  repository. The other plans in this repository's store, live and archived, move to the engine's.
 - Transcripts are not backed up; a lost machine means re-fetching them.
 - The engine ships one mock example workspace, built from an invented video, and no real findings.
 
 ## Open questions
 
-1. **Engine repository name.** Pick a name other than `research_bots`: after the rename, GitHub
-   redirects that old name to `codethings-research`, and a new repository with the same name would
-   break the redirect. Recommendation: `research-engine` or `codethings-research-engine`.
-2. **ADRs and changelog.** The `docs-adr-changelog` branch holds architecture records written for
+1. **ADRs and changelog.** `main` holds architecture records (`docs/adr/0001`–`0006`) written for
    this repository. Copy them to the engine after review, or start the engine without them?
    Recommendation: copy ADR 0006 (the current design) and leave the Mastra-era records here.
-3. **Overrides do not receive engine updates.** An override is a workspace's own copy of one engine
+2. **Overrides do not receive engine updates.** An override is a workspace's own copy of one engine
    procedure file, for example `agents/extractor/AGENTS.md`, used instead of the engine's copy. When
    the engine later improves that file, the workspace keeps its own copy. Accept that, with
    `research where` showing which files are overrides? Recommendation: accept; merging Markdown
