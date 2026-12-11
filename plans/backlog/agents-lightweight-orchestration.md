@@ -1,9 +1,9 @@
 ---
 id: 4neaqoaq
-next_action: Run /plan-promote on this plan to prepare it for implementation; Claude Code stays the default runner and OpenCode is the first one added.
+next_action: Wait for the engine/content split plan to land its code, then run /plan-promote on this plan; meanwhile the researcher procedure and hands-on OpenCode checks can start.
 blocked_by: []
-depends_on: []
-related: ["v0m2qogb"]
+depends_on: ["v0m2qogb"]
+related: []
 reviewed_commit: bcd4652
 worktree:
 ---
@@ -335,8 +335,6 @@ The eight backlog plans assumed a TypeScript Mastra app. The owner approved arch
    `findings/topics/` file as done. Recommendation: leave it to the owner for now.
 2. **Which video claims to adopt?** Answered after the tests run; the decision rules in the video
    table guide it, and the owner makes the call.
-3. **Does this plan wait for the engine/content split (`v0m2qogb`)?** Recommendation: do not wait;
-   the split moves whole folders, so a new findings folder moves with the rest.
 
 ## Documentation impact
 
@@ -365,3 +363,7 @@ The eight backlog plans assumed a TypeScript Mastra app. The owner approved arch
   stays the default; OpenCode is the first runner added, starting on the owner's ChatGPT sign-in,
   with a cheap-model provider chosen when bulk work needs it. Antigravity waits until Gemini is
   wanted.
+- 2026-12-11: The split (`v0m2qogb`) goes first, because both plans rewrite `bin/research`, its
+  tests, `runners.json` and the docs. This plan's new commands are then written against the split's
+  engine and workspace roots. Work that touches none of those files (the researcher procedure,
+  hands-on OpenCode checks, the "Why no framework" notes) may start alongside the split.
