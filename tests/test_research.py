@@ -118,6 +118,8 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(research.unchecked_claims(answer), ["Workflow engines guarantee exactly-once delivery."])
         self.assertEqual(research.unchecked_claims(EXTRACTOR_ANSWER), [])
         self.assertEqual(research.unchecked_claims("## Claims\n\nNone.\n"), [])
+        numbered = '## Claims\n\n1. **Claim:** A claim.\n   Quote: words\n2) **Claim:** B.\n   Quote: "b"\n'
+        self.assertEqual(research.unchecked_claims(numbered), ["A claim."])
 
     def test_parse_candidate_topics_accepts_dash_variants(self):
         self.assertEqual(research.parse_candidate_topics(EXTRACTOR_ANSWER), [
@@ -201,6 +203,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("1 of 2 quotes found", findings)
         self.assertIn('not found: "exactly once delivery is guaranteed"', findings)
         self.assertNotIn("no checkable quote", findings)
+        self.assertIn("\nInbox: added\n", findings)
 
         prompt = read(self.prompt_log)
         self.assertIn("# Shared research rules", prompt)
@@ -225,10 +228,16 @@ class CommandTests(unittest.TestCase):
         self.assertIn("1 claims have no checkable quote", findings)
 
     def test_failed_download_leaves_no_cached_transcript(self):
-        research.TRANSCRIPT_CLI = sys.executable  # "python -q -o dir id" fails
-        with self.assertRaises(research.ResearchError):
-            research.fetch_transcript(self.tmp, "abcdefghijk")
+        os.environ["FAKE_TRANSCRIPT_FAIL_PARTWAY"] = "1"  # writes part of the file, then exits 1
+        try:
+            with self.assertRaises(research.ResearchError) as caught:
+                research.fetch_transcript(self.tmp, "abcdefghijk")
+        finally:
+            del os.environ["FAKE_TRANSCRIPT_FAIL_PARTWAY"]
+        self.assertIn("connection reset", str(caught.exception))
         self.assertEqual(list((self.tmp / "sources").iterdir()), [])
+        vid, _, text = research.fetch_transcript(self.tmp, "abcdefghijk")
+        self.assertIn("persists every step", text)
 
     def test_ingest_checks_the_inbox_before_calling_the_agent(self):
         write(self.tmp / "TOPICS.md", "# Topics\n\n## Ranked\n")
@@ -244,6 +253,32 @@ class CommandTests(unittest.TestCase):
         self.assertIn("added 2 pending topics", out)
         self.assertFalse(self.prompt_log.exists())
         self.assertIn("- Retry semantics — How do", read(self.tmp / "TOPICS.md"))
+
+    def test_retry_after_a_failed_inbox_update_on_refresh_adds_the_new_topics(self):
+        write(self.answer, EXTRACTOR_ANSWER)
+        self.run_cmd(research.cmd_ingest, urls=["abcdefghijk"], refresh=False)
+        write(self.answer, EXTRACTOR_ANSWER.replace("Retry semantics", "Idempotency keys"))
+        real_update = research.update_inbox
+
+        def failing_update(root, lines):
+            raise OSError("disk full")
+
+        research.update_inbox = failing_update
+        try:
+            with self.assertRaises(OSError):
+                self.run_cmd(research.cmd_ingest, urls=["abcdefghijk"], refresh=True)
+        finally:
+            research.update_inbox = real_update
+        self.assertIn("\nInbox: pending\n", read(self.tmp / "findings/videos/abcdefghijk.md"))
+        self.prompt_log.unlink()
+
+        out = self.run_cmd(research.cmd_ingest, urls=["abcdefghijk"], refresh=False)
+        self.assertIn("added 2 pending topics", out)
+        self.assertFalse(self.prompt_log.exists())
+        self.assertIn("- Idempotency keys — How do", read(self.tmp / "TOPICS.md"))
+        self.assertIn("\nInbox: added\n", read(self.tmp / "findings/videos/abcdefghijk.md"))
+        out = self.run_cmd(research.cmd_ingest, urls=["abcdefghijk"], refresh=False)
+        self.assertIn("use --refresh to redo", out)
 
     def test_rank_writes_proposal_and_warns_on_dropped_topics_and_bad_links(self):
         (self.tmp / "findings/videos").mkdir(parents=True)

@@ -23,8 +23,10 @@ from pathlib import Path
 
 try:
     import fcntl
-except ImportError:  # Windows: no advisory locks; concurrent runs are not protected there.
+    msvcrt = None
+except ImportError:  # Windows
     fcntl = None
+    import msvcrt
 
 ROOT = Path(os.environ.get("RESEARCH_ROOT") or Path(__file__).resolve().parent.parent)
 TRANSCRIPT_CLI = os.environ.get("RESEARCH_TRANSCRIPT_CLI", "yt-transcript-cli")
@@ -66,16 +68,25 @@ def write_atomic(path, text):
 @contextlib.contextmanager
 def topics_lock(root):
     """Hold one lock across each read-merge-write of TOPICS.md, so two runs
-    cannot both start from the same old contents."""
-    if fcntl is None:
-        yield
-        return
-    with open(root / LOCK_FILE, "w") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+    cannot both start from the same old contents. Uses flock on Unix and
+    msvcrt byte locks on Windows."""
+    with open(root / LOCK_FILE, "a") as handle:
+        if fcntl:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        else:
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)  # retries for about 10 seconds
+            except OSError:
+                raise ResearchError(f"Another bin/research run is updating TOPICS.md ({LOCK_FILE}); try again")
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            if fcntl:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            else:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def sha256(text):
@@ -270,13 +281,15 @@ def check_quotes(findings, transcript):
 def unchecked_claims(findings):
     """Claims under "## Claims" with no well-formed Quote line, which the
     quote check would otherwise skip without saying so."""
-    blocks = re.split(r"^(?=[-*] )", section(findings, "Claims"), flags=re.MULTILINE)
+    item = re.compile(r"^(?:[-*]|\d+[.)])\s+")
+    blocks = re.split(r"^(?=(?:[-*]|\d+[.)])\s)", section(findings, "Claims"), flags=re.MULTILINE)
     missing = []
     for block in blocks:
-        if not block.startswith(("- ", "* ")):
+        start = item.match(block)
+        if not start:
             continue
         if not QUOTE_LINE.search(block):
-            first = block.splitlines()[0][2:].replace("**Claim:**", "").strip()
+            first = block[start.end():].splitlines()[0].replace("**Claim:**", "").strip()
             missing.append(first)
     return missing
 
@@ -358,6 +371,25 @@ def inbox_lines(vid, findings):
     return [f"- {name} — {question} ({link})" for name, question in parse_candidate_topics(findings)]
 
 
+INBOX_PENDING = "Inbox: pending"
+INBOX_ADDED = "Inbox: added"
+
+
+def inbox_pending(findings, vid, topics_md):
+    """Whether a findings file's candidate topics still need to reach the
+    Inbox. Each findings file records this in its header, so a failed update
+    after `--refresh` is retried too. Files written before that header
+    existed count as pending only when TOPICS.md does not link the video."""
+    status = re.search(r"^Inbox: (pending|added)$", findings, re.MULTILINE)
+    if status:
+        return status.group(1) == "pending"
+    return f"(findings/videos/{vid}.md)" not in topics_md
+
+
+def mark_inbox_added(path):
+    write_atomic(path, read(path).replace(f"\n{INBOX_PENDING}\n", f"\n{INBOX_ADDED}\n", 1))
+
+
 def update_inbox(root, lines):
     """Read, merge and write TOPICS.md as one locked step."""
     topics_path = root / "TOPICS.md"
@@ -385,11 +417,11 @@ def cmd_ingest(args, root, config):
         if out_path.exists() and not args.refresh:
             # A run that wrote findings but failed before the Inbox update is
             # finished here from the saved findings, without a model call.
-            # A video already linked from TOPICS.md has been queued before.
-            link = f"(findings/videos/{vid}.md)"
-            if link not in read(topics_path):
-                lines = inbox_lines(vid, read(out_path))
+            saved = read(out_path)
+            if inbox_pending(saved, vid, read(topics_path)):
+                lines = inbox_lines(vid, saved)
                 update_inbox(root, lines)
+                mark_inbox_added(out_path)
                 print(f"skip {vid}: findings exist; added {len(lines)} pending topics to inbox")
             else:
                 print(f"skip {vid}: findings exist (use --refresh to redo)")
@@ -406,11 +438,13 @@ def cmd_ingest(args, root, config):
             f"# Video {vid}\n\n"
             f"Source: {url}\n"
             f"Extracted: {today()} by extractor via {args.runner} ({model})\n"
-            f"Transcript: {transcript_path.relative_to(root)} (not in Git)\n\n"
+            f"Transcript: {transcript_path.relative_to(root)} (not in Git)\n"
+            f"{INBOX_PENDING}\n\n"
             f"{answer}\n\n## Quote check\n\n" + "\n".join(check_lines) + "\n"
         ))
         inbox = inbox_lines(vid, answer)
         update_inbox(root, inbox)
+        mark_inbox_added(out_path)
         print(f"wrote {out_path.relative_to(root)}: {found}/{total} quotes verified, {len(inbox)} topics to inbox")
 
 
