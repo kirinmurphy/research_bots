@@ -5,7 +5,7 @@ blocked_by: []
 depends_on: []
 related: ["4neaqoaq"]
 reviewed_commit: bcd4652
-worktree:
+worktree: engine-workspace-split
 ---
 
 # Separate the reusable research engine from the owner's research content
