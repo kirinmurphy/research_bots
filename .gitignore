@@ -1,2 +1,6 @@
 .DS_Store
 .env
+sources/
+TOPICS.proposed.md
+__pycache__/
+.research.lock

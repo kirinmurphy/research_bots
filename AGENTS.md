@@ -1,26 +1,29 @@
-# Working in this repository
+# research-bots: map
 
-This file is for coding agents changing the project. `CLAUDE.md` links here.
+This folder turns software videos into checkable findings and decides what to research next. Read this map first, then open only the files the request needs.
 
-## Keep the changelog and decision records current
+## What is where
 
-Two records travel with the code. Update them in the same pull request as the change they describe, not afterward.
+| Path | What it holds |
+| --- | --- |
+| `GOALS.md` | What the owner is building and cares about. The lens for every recommendation and ranking. |
+| `TOPICS.md` | The research queue: Ranked, Inbox, Done |
+| `findings/videos/<id>.md` | Claims, quotes, open questions and candidate topics from one video |
+| `findings/applied/<name>.md` | What a video means for one specific project |
+| `agents/RULES.md` | Evidence rules for all research output. Always follow them. |
+| `agents/<name>/AGENTS.md` | Procedures: `extractor`, `prioritizer`, `apply` |
+| `sources/` | Cached transcripts (not in Git); quote from these exactly |
+| `bin/research`, `runners.json`, `tests/` | The script that runs the repeatable steps; see `docs/development.md` before changing it |
+| `docs/development.md` | Read first before changing the script, procedures or docs, including how to keep `CHANGELOG.md` and `docs/adr/` current |
 
-### Changelog (`CHANGELOG.md`)
+## Common requests
 
-Add a line under `## [Unreleased]` for every change a user or developer of this project would notice: a new agent, tool, command, or setting; changed behavior or configuration; a removal; a fix to something that was broken.
+| Request | Do this |
+| --- | --- |
+| "What should I research next?" | Read `GOALS.md` and the Ranked list in `TOPICS.md`; explain the top items and their reasons |
+| "What does video X mean for project Y?" | Follow `agents/apply/AGENTS.md` |
+| "Tell me about topic Z" | Search `findings/` for it; separate what videos claim from what is verified |
+| New video | `bin/research ingest <url>` does this; do not extract by hand |
+| Re-rank topics | `bin/research rank`, then the owner reviews and runs `bin/research accept` |
 
-- Use the Keep a Changelog groups: Added, Changed, Deprecated, Removed, Fixed, Security. Create a group only when it has an entry.
-- One line per entry, written for the reader, not as a commit message. Link the PR or ADR when there is one.
-- Skip changes nobody outside the work would notice: plan status moves, refactors with no behavior change, test-only edits, typo fixes.
-
-### Architecture Decision Records (`docs/adr/`)
-
-Write an ADR when a change makes a decision that is hard to reverse or shapes code other work depends on: choosing or replacing a framework, provider, or storage engine; moving a module boundary; changing a configuration contract such as environment variable names; or picking one approach over real alternatives. [The ADR README](docs/adr/README.md) has the full test.
-
-- Start one with `scripts/new-adr.sh "Decision title"`, fill it in, and add its row to the index in `docs/adr/README.md`.
-- Never rewrite an accepted ADR's decision. Write a new one and mark the old one `Superseded by NNNN`.
-- When a plan's decision log gains an entry that meets the test, write the ADR in the same change. At plan close, check the log for any that were missed.
-- A change that contradicts an accepted ADR needs a new ADR that supersedes it. Raise it with the user rather than silently diverging.
-
-Before opening a pull request, check both: does this change need a changelog line, and does it make or reverse an architectural decision?
+Answer from the files. When the files do not settle something, say so instead of guessing.
