@@ -388,7 +388,7 @@ merges.
 
 - [ ] Create the public engine repository `kirinmurphy/research-bots` as Migration step 3 describes: a fresh copy of the engine paths into a folder named `research-bots-engine`, its developer map (`AGENTS.md`, `CLAUDE.md`) carrying the upkeep section, public `README.md`, engine `.gitignore`, a new `CHANGELOG.md`, ADRs 0006 and 0007 with the ADR tooling and 0006's links to older records pointing at `codethings-research`, the root map test pointed at the developer map, and a CI workflow running `python3 -m unittest discover -s tests`. Expected: the tests pass in that folder, and `git log --all` there shows one commit and no personal email address. Needs the merge: the copy is taken from merged `main`, so only reviewed code reaches the public repository. Needs a person: agents cannot create GitHub repositories; the owner creates it, commits and pushes, and runs `roborepo git github setup` there.
 - [ ] In `research-bots`, after its first pull request passes CI, the owner runs `roborepo protect` again. Expected: `roborepo protect --check` reports the repository protected, with the test workflow as a required check. Needs the merge: the engine repository exists only after the item above. Needs a person: it changes repository rulesets on GitHub.
-- [ ] The owner clones the engine into `research-bots-engine`, puts its `bin/research` on `PATH`, and runs `research where` and `research rank` from this repository. Expected: `where` lists this repository's `agents/` files and `runners.json` as overrides, and `rank` writes `TOPICS.proposed.md` here. Needs the merge: it runs the engine from the public repository. Needs a person: it uses the owner's agent CLI accounts.
+- [ ] The owner clones the engine into `research-bots-engine`, puts its `bin/research` on `PATH`, and runs `research where` and `research rank` from this repository. Expected: `where` lists this repository's `agents/` files and `runners.json` as overrides, and `rank` writes `TOPICS.proposed.md` here. The `where` half was checked before merge on 2026-12-11 at 9d6b5c8 from a scratch copy of the engine files: it listed `runners.json` and all four procedure files as overrides with this repository's paths. Needs the merge: it runs the engine from the public repository. Needs a person: it uses the owner's agent CLI accounts.
 - [ ] `research ask "What should I research next?"` from this repository, under both Claude and Codex. Expected: the answer cites this repository's `TOPICS.md`. Needs the merge: it runs the cloned engine. Needs a person: it uses the owner's agent CLI accounts and judges the answer.
 - [ ] Under Codex, `research ask "Follow agents/apply/AGENTS.md ..."` from a workspace with no overrides. Expected: the answer quotes the engine's apply procedure, which shows Codex can read the engine folder; if it cannot, the Codex runner needs an extra-folder flag in `runners.json`. Needs the merge: it runs the cloned engine. Needs a person: it uses the owner's Codex account.
 
@@ -447,6 +447,16 @@ checks.
   files are overrides.
 - Owner content could reach the engine repository through a careless copy. Mitigation: step 3 copies an
   explicit path list, not "everything except content", and the owner reviews the single commit.
+
+## Review
+
+### Findings
+
+- [x] `docs/development.md`: the general "read and write files as UTF-8" and "run the tests" rules sat under the new Engine and workspace heading — moved back to the general list (516b7ee)
+
+### Verification
+
+- Pass 1 (fresh-context subagent) at 9d6b5c8: one actionable finding, fixed above; `python3 -m unittest discover -s tests` → 44 tests OK on Python 3.9.6
 
 ## Decision Log
 
