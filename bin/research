@@ -632,7 +632,7 @@ def init_workspace(target, template):
             print(f"kept   {relative} (already there)")
             continue
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, destination)
+        write_atomic(destination, read(source))
         print(f"create {relative}")
     print(f"\n{target} is a research workspace. Next:\n"
           f"  1. Describe what you are building in {target / 'GOALS.md'}\n"

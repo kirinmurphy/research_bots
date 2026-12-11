@@ -11,7 +11,7 @@
     },
     "codex": {
       "command": ["codex", "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--color", "never", "--model", "{model}", "--output-last-message", "{output_file}", "-"],
-      "navigate": ["codex", "exec", "--sandbox", "read-only", "--ephemeral", "--color", "never", "--model", "{model}", "--output-last-message", "{output_file}", "-"],
+      "navigate": ["codex", "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--color", "never", "--model", "{model}", "--output-last-message", "{output_file}", "-"],
       "models": {
         "default": ""
       }

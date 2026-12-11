@@ -1,8 +1,10 @@
 .DS_Store
 .env
 sources/
-# The example workspace keeps its invented transcript, so its quotes can be checked.
+# The example workspace keeps its one invented transcript, so its quotes can be checked.
 !examples/workspace/sources/
+examples/workspace/sources/*
+!examples/workspace/sources/transcript_EXAMPLEvid1.txt
 TOPICS.proposed.md
 __pycache__/
 .research.lock
