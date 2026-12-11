@@ -290,15 +290,21 @@ class CommandTests(unittest.TestCase):
             "spec = importlib.util.spec_from_loader('research', loader)\n"
             "research = importlib.util.module_from_spec(spec); loader.exec_module(research)\n"
             "from pathlib import Path\n"
+            "print('ready', flush=True)\n"
             "research.update_inbox(Path(sys.argv[2]), ['- Child topic — q'])\n"
         )
         with research.topics_lock(self.tmp):
-            proc = subprocess.Popen([sys.executable, "-c", child, str(REPO / "bin" / "research"), str(self.tmp)])
+            proc = subprocess.Popen([sys.executable, "-c", child, str(REPO / "bin" / "research"), str(self.tmp)],
+                                    stdout=subprocess.PIPE, text=True)
+            # Wait until the child is about to update, so a slow start cannot
+            # make an unlocked update look like one that waited.
+            self.assertEqual(proc.stdout.readline().strip(), "ready")
             time.sleep(0.5)
             self.assertIsNone(proc.poll(), "the second run must wait while the lock is held")
             topics = self.tmp / "TOPICS.md"
             write(topics, research.add_to_inbox(read(topics), ["- Parent topic — q"]))
         self.assertEqual(proc.wait(timeout=10), 0)
+        proc.stdout.close()
         final = read(self.tmp / "TOPICS.md")
         self.assertIn("- Parent topic — q", final)
         self.assertIn("- Child topic — q", final)
