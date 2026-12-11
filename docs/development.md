@@ -6,6 +6,8 @@
   - **Navigation** (`ask`): open-ended questions. The CLI runs in the workspace with read-only tools, starts from the workspace's `AGENTS.md` map, and opens what it needs. The prompt opens with one line giving the resolved path of every procedure, and the engine's `agents/` folder is added as a readable folder (the runner's `add_dir_flag`) whenever any procedure comes from it. The script saves the answer.
 - Nothing tool-specific belongs outside `runners.json`.
 - `findings/`, `TOPICS.md` and `GOALS.md` are research data in the workspace: change them through `bin/research` or by the owner's hand.
+- Read and write files as UTF-8 through `read` and `write_atomic`, so a failed write never leaves a partial file a retry would trust. Change `TOPICS.md` only inside `topics_lock`, reading it there, so two runs cannot overwrite each other's topics.
+- Run `python3 -m unittest discover -s tests` after changing the script. Tests never call a model or the network.
 
 ## Engine and workspace
 
@@ -17,8 +19,6 @@ The script works with two folders ([ADR 0007](adr/0007-separate-the-engine-from-
 `init` runs before any workspace exists, so `main` handles it before resolving one. Every other command resolves the workspace first, then loads `runners.json`, then fills in the `--runner` default (`RUNNER`, then the config's `default_runner`). `where` skips loading the config, so it still runs when a workspace's `runners.json` is broken.
 
 `runners.json`, `agents/RULES.md` and each `agents/<name>/AGENTS.md` resolve per file through `Roots.resolve`: the workspace's copy if it has one, otherwise the engine's. Nothing is merged inside a file. When the engine's own checkout is the workspace, nothing counts as an override. Command functions take a `Roots` value (engine and workspace) so tests can pass a temporary workspace with the real engine. `examples/workspace/` keeps its map files identical to `templates/workspace/`; a test checks this.
-- Read and write files as UTF-8 through `read` and `write_atomic`, so a failed write never leaves a partial file a retry would trust. Change `TOPICS.md` only inside `topics_lock`, reading it there, so two runs cannot overwrite each other's topics.
-- Run `python3 -m unittest discover -s tests` after changing the script. Tests never call a model or the network.
 
 ## Keep the changelog and decision records current
 
