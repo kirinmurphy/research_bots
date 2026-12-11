@@ -381,6 +381,14 @@ where it is.
 - [x] Write ADR 0007 with `scripts/new-adr.sh "Separate the engine from the research workspace"`: two roots, the `research.json` marker, `RESEARCH_ROOT` replaced by `--workspace` and `RESEARCH_WORKSPACE`, per-file overrides with no merging, and the fresh public engine repository; add its row to the index in `docs/adr/README.md`. It extends ADR 0006 and does not supersede it
 - [x] Add `CHANGELOG.md` lines under `## [Unreleased]`: Added for `init`, `where`, `--workspace`, `RESEARCH_WORKSPACE` and workspace overrides; Removed for `RESEARCH_ROOT`
 
+## Not tested
+
+Run from this branch's checkout (the `engine-workspace-split` worktree) before merge. Each uses the owner's own agent CLI accounts.
+
+- [ ] Rank this repository's research with the branch's engine: `bin/research rank`. Expected: `TOPICS.proposed.md` is written in this folder, the diff prints, and no warning says a topic was dropped. Then delete `TOPICS.proposed.md` (or accept it). Needs a person: it runs a model through the owner's Claude account, and the owner judges the ranking.
+- [ ] Ask a question under each runner: `bin/research ask "What should I research next?"`, then `bin/research --runner codex ask "What should I research next?"`. Expected: both answers name items from this repository's `TOPICS.md` and reason from `GOALS.md`. Needs a person: it uses the owner's Claude and Codex accounts, and the owner judges the answers.
+- [ ] Check that Codex can read the engine's procedures from a separate workspace: `bin/research init "$TMPDIR/ws-check"`, then `bin/research --workspace "$TMPDIR/ws-check" --runner codex ask "Quote the first heading and the first step of agents/apply/AGENTS.md exactly."`. Expected: the answer quotes `# Apply` and step 1 ("Read `GOALS.md`, then the video's findings file…") from the engine's file. If Codex says it cannot read the file, its runner in `runners.json` needs an extra-folder setting, which belongs in this pull request. Repeat with `--runner claude` to confirm `--add-dir` works too. Needs a person: it uses the owner's Codex and Claude accounts.
+
 ## Post-merge checks
 
 Migration steps 3 and 4, and the checks that need them, by the owner after this plan's pull request
@@ -388,9 +396,7 @@ merges.
 
 - [ ] Create the public engine repository `kirinmurphy/research-bots` as Migration step 3 describes: a fresh copy of the engine paths into a folder named `research-bots-engine`, its developer map (`AGENTS.md`, `CLAUDE.md`) carrying the upkeep section, public `README.md`, engine `.gitignore`, a new `CHANGELOG.md`, ADRs 0006 and 0007 with the ADR tooling and 0006's links to older records pointing at `codethings-research`, the root map test pointed at the developer map, and a CI workflow running `python3 -m unittest discover -s tests`. Expected: the tests pass in that folder, and `git log --all` there shows one commit and no personal email address. Needs the merge: the copy is taken from merged `main`, so only reviewed code reaches the public repository. Needs a person: agents cannot create GitHub repositories; the owner creates it, commits and pushes, and runs `roborepo git github setup` there.
 - [ ] In `research-bots`, after its first pull request passes CI, the owner runs `roborepo protect` again. Expected: `roborepo protect --check` reports the repository protected, with the test workflow as a required check. Needs the merge: the engine repository exists only after the item above. Needs a person: it changes repository rulesets on GitHub.
-- [ ] The owner clones the engine into `research-bots-engine`, puts its `bin/research` on `PATH`, and runs `research where` and `research rank` from this repository. Expected: `where` lists this repository's `agents/` files and `runners.json` as overrides, and `rank` writes `TOPICS.proposed.md` here. The `where` half was checked before merge on 2026-12-11 at 9d6b5c8 from a scratch copy of the engine files: it listed `runners.json` and all four procedure files as overrides with this repository's paths. Needs the merge: it runs the engine from the public repository. Needs a person: it uses the owner's agent CLI accounts.
-- [ ] `research ask "What should I research next?"` from this repository, under both Claude and Codex. Expected: the answer cites this repository's `TOPICS.md`. Needs the merge: it runs the cloned engine. Needs a person: it uses the owner's agent CLI accounts and judges the answer.
-- [ ] Under Codex, `research ask "Follow agents/apply/AGENTS.md ..."` from a workspace with no overrides. Expected: the answer quotes the engine's apply procedure, which shows Codex can read the engine folder; if it cannot, the Codex runner needs an extra-folder flag in `runners.json`. Needs the merge: it runs the cloned engine. Needs a person: it uses the owner's Codex account.
+- [ ] The owner clones the engine into `research-bots-engine`, puts its `bin/research` on `PATH`, and runs `research where` from this repository. Expected: `where` lists this repository's `agents/` files and `runners.json` as overrides. The same lookup was checked before merge on 2026-12-11 at 9d6b5c8 from a scratch copy of the engine files: it listed `runners.json` and all four procedure files as overrides with this repository's paths; running `rank` against this branch is under Not tested. Needs the merge: it runs the engine cloned from the public repository, which exists only after the first item.
 
 ## Follow-ups outside this plan
 
@@ -452,10 +458,12 @@ checks.
 
 ### Findings
 
+- [x] Post-merge checks: the `ask` checks under Claude and Codex, and `rank`, could run against this branch before merge, so their "Needs the merge" reason did not hold — moved to Not tested as owner checks with exact commands (plan only)
 - [x] `docs/development.md`: the general "read and write files as UTF-8" and "run the tests" rules sat under the new Engine and workspace heading — moved back to the general list (516b7ee)
 
 ### Verification
 
+- Pass 2 (fresh-context subagent) at 516b7ee: one actionable finding (the post-merge reasons above), fixed in the plan; no code findings; 44 tests OK
 - Pass 1 (fresh-context subagent) at 9d6b5c8: one actionable finding, fixed above; `python3 -m unittest discover -s tests` → 44 tests OK on Python 3.9.6
 
 ## Decision Log
