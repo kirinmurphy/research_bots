@@ -24,7 +24,7 @@ bin/research accept
 
 - `ingest` caches the transcript in `sources/` (not in Git), writes findings to `findings/videos/<id>.md`, checks every quote against the transcript, and adds candidate topics to the Inbox in `TOPICS.md`. It skips videos that already have findings; pass `--refresh` to redo one.
 - `rank` writes `TOPICS.proposed.md` and prints the diff. It warns when a topic disappears or a link points to a file that does not exist.
-- `accept` replaces `TOPICS.md` with the proposal. Edit the proposal first if you disagree.
+- `accept` replaces `TOPICS.md` with the proposal. Edit the proposal first if you disagree, but keep its first line: it records which `TOPICS.md` the proposal was made from, and `accept` refuses the proposal if `TOPICS.md` has changed since (for example, an ingest added topics). Run `rank` again in that case.
 
 You can also add topics to the Inbox by hand, in the same `- Name — question` form.
 
@@ -48,7 +48,15 @@ Pick a runner per command with `--runner` or the `RUNNER` variable:
 bin/research --runner codex rank
 ```
 
-`runners.json` holds one command template per runner and a model per agent. `{model}` and `{output_file}` are filled in at run time, and an empty model lets the tool use its own default. To add a tool, add an entry whose command reads the prompt on stdin and prints the answer, or writes it to `{output_file}`.
+`runners.json` holds two command templates per runner and a model per agent. `{model}` and `{output_file}` are filled in at run time, and an empty model lets the tool use its own default.
+
+| Key | Used by | What it must do |
+| --- | --- | --- |
+| `command` | `ingest`, `rank` | Read the prompt on stdin and print the answer, or write it to `{output_file}`, with no tools |
+| `navigate` | `ask` | The same, run inside this folder with read-only tools. Without it, `ask` refuses that runner. |
+| `add_dir_flag` | `ask --dir` | Optional: the flag that lets the tool read another folder. Each folder goes where the template has `{add_dirs}`, or right after the executable when it has none. |
+
+To add a tool, add an entry with a `command`, and a `navigate` if you want `ask` to work with it.
 
 Each findings file records the runner and model that wrote it, so you can compare them.
 

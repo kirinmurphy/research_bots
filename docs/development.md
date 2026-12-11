@@ -6,6 +6,7 @@
   - **Navigation** (`ask`): open-ended questions. The CLI runs in this folder with read-only tools, starts from the `AGENTS.md` map, and opens what it needs. The script saves the answer.
 - Nothing tool-specific belongs outside `runners.json`.
 - `findings/`, `TOPICS.md` and `GOALS.md` are research data: change them through `bin/research` or by the owner's hand.
+- Read and write files as UTF-8 through `read` and `write_atomic`, so a failed write never leaves a partial file a retry would trust. Change `TOPICS.md` only inside `topics_lock`, reading it there, so two runs cannot overwrite each other's topics.
 - Run `python3 -m unittest discover -s tests` after changing the script. Tests never call a model or the network.
 
 ## Keep the changelog and decision records current
