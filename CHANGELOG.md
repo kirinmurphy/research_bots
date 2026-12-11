@@ -12,7 +12,7 @@ Each entry says what changed for someone using or developing the project, in one
 - This changelog, and instructions in `docs/development.md` for keeping it and the ADRs current.
 - `bin/research`, a standard-library Python script that runs Markdown agent folders through existing agent CLIs: `ingest` extracts findings from videos and checks their quotes against the transcript, `rank` proposes a new topic ranking, `accept` applies it once the proposal still matches the live `TOPICS.md`, and `ask` answers questions by reading this folder. [#2](https://github.com/kirinmurphy/research_bots/pull/2)
 - Three agents in `agents/`, all following `agents/RULES.md`: `extractor` (findings from one transcript), `prioritizer` (ranks `TOPICS.md` against `GOALS.md`) and `apply` (what a video means for one project, used through `ask`). [#2](https://github.com/kirinmurphy/research_bots/pull/2)
-- `runners.json` settings: a `command` and a `navigate` template per agent CLI (Claude Code and Codex to start), a model per agent, and an optional `add_dir_flag`. Choose a runner with `--runner` or `RUNNER`. [#2](https://github.com/kirinmurphy/research_bots/pull/2)
+- `runners.json` settings: a `command` and a `navigate` template per agent CLI (Claude Code and Codex to start), a model per agent, and an optional `add_dir_flag`. Choose a runner with `--runner` or `RUNNER`. Codex cannot turn tools off, so its `ingest` and `rank` runs can read files (`--sandbox read-only`). [#2](https://github.com/kirinmurphy/research_bots/pull/2)
 
 ### Changed
 

@@ -2,7 +2,7 @@
 
 - `bin/research` is one Python file using only the standard library, compatible with Python 3.9. Keep it that way.
 - Two modes, on purpose:
-  - **Scripted steps** (`ingest`, `rank`): repeatable and checkable. The script builds each prompt from `agents/RULES.md`, the agent's `AGENTS.md` and the input, runs it in an empty folder with no tools, and writes every output file itself.
+  - **Scripted steps** (`ingest`, `rank`): repeatable and checkable. The script builds each prompt from `agents/RULES.md`, the agent's `AGENTS.md` and the input, runs it in an empty folder with no tools, and writes every output file itself. Codex has no switch that turns tools off, so under Codex these steps run with `--sandbox read-only`: the agent can read files and run read-only commands, but cannot write. The prompt already carries everything the step needs, and the script checks quotes against the transcript either way.
   - **Navigation** (`ask`): open-ended questions. The CLI runs in this folder with read-only tools, starts from the `AGENTS.md` map, and opens what it needs. The script saves the answer.
 - Nothing tool-specific belongs outside `runners.json`.
 - `findings/`, `TOPICS.md` and `GOALS.md` are research data: change them through `bin/research` or by the owner's hand.

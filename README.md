@@ -38,7 +38,7 @@ bin/research ask --dir ~/projects/roborepo --save findings/applied/VIDEO_ID--rob
 
 `ask` runs the agent CLI inside this folder with read-only tools. It starts from the `AGENTS.md` map and opens only what the question needs, so the same question works in any tool you open here yourself. `--dir` lets it read another project, and `--save` writes the answer to a file. `GOALS.md` is the lens for every recommendation and ranking, so keep it current.
 
-**Two modes, on purpose:** repeatable steps whose output can be checked (`ingest`, `rank`) are scripted, and the agent gets no tools. Open questions (`ask`) let the agent navigate.
+**Two modes, on purpose:** repeatable steps whose output can be checked (`ingest`, `rank`) are scripted, and the agent runs in an empty folder with no tools where the tool allows it. Open questions (`ask`) let the agent navigate.
 
 ## Choose the tool and model
 
@@ -52,7 +52,7 @@ bin/research --runner codex rank
 
 | Key | Used by | What it must do |
 | --- | --- | --- |
-| `command` | `ingest`, `rank` | Read the prompt on stdin and print the answer, or write it to `{output_file}`, with no tools |
+| `command` | `ingest`, `rank` | Read the prompt on stdin and print the answer, or write it to `{output_file}`, with no tools if the tool can turn them off. Codex cannot: it runs with `--sandbox read-only`, so it can still read files and run read-only commands. |
 | `navigate` | `ask` | The same, run inside this folder with read-only tools. Without it, `ask` refuses that runner. |
 | `add_dir_flag` | `ask --dir` | Optional: the flag that lets the tool read another folder. Each folder goes where the template has `{add_dirs}`, or right after the executable when it has none. |
 

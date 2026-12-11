@@ -172,6 +172,9 @@ def execute(argv, prompt, cwd, output_file, label, runner):
 def run_agent(root, config, runner, agent, input_text):
     """Scripted step: send the agent's instructions and input, with no tools.
 
+    "No tools" holds for runners that can turn them off; Codex runs with
+    --sandbox read-only instead (see README.md).
+
     Returns (answer, model label). An empty working directory keeps the CLI
     from loading this repo's own instruction files on top of the agent's.
     """
