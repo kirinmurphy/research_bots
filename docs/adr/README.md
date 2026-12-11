@@ -47,3 +47,4 @@ The script copies [the template](template.md) to the next free number and prints
 | [0004](0004-share-one-provider-connection-and-name-models-by-use-case.md) | Share one provider connection and name models by use case | Superseded by 0006 | 2026-11-02 |
 | [0005](0005-keep-agent-traces-in-local-storage.md) | Keep agent traces in local storage | Superseded by 0006 | 2026-10-31 |
 | [0006](0006-run-agents-as-markdown-folders-through-existing-agent-clis.md) | Run agents as Markdown folders through existing agent CLIs | Accepted | 2026-12-10 |
+| [0007](0007-separate-the-engine-from-the-research-workspace.md) | Separate the engine from the research workspace | Accepted | 2026-12-11 |

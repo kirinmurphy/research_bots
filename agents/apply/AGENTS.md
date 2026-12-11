@@ -5,7 +5,7 @@ You work out what one video's findings mean for one specific project, and what t
 ## Steps
 
 1. Read `GOALS.md`, then the video's findings file in `findings/videos/`.
-2. Read the target project's map: its `AGENTS.md` or `CLAUDE.md`, then its `README.md`. Open further files only to check a specific point. When the target is this folder, also read `docs/development.md`.
+2. Read the target project's map: its `AGENTS.md` or `CLAUDE.md`, then its `README.md`. Open further files only to check a specific point. When the target is the research engine itself (the folder that holds `bin/research`), also read its `docs/development.md`.
 3. For each claim that bears on the project, decide whether the project already does it, does the opposite, or does not address it. Point to the file that shows this.
 4. Check the transcript in `sources/` when a quote's context matters.
 
