@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: Run the three Not tested owner checks from the engine-workspace-split worktree (they need your Claude and Codex accounts), then run /plan-review on this plan.
+next_action: Approve commit 2e77ccb in /plan-review (its pull request already merged into main as 53a2a92), then run /plan-close.
 blocked_by: []
 depends_on: []
 related: ["4neaqoaq"]
@@ -386,7 +386,7 @@ where it is.
 Run from this branch's checkout (the `engine-workspace-split` worktree) before merge. Each uses the owner's own agent CLI accounts.
 
 - [x] Rank this repository's research with the branch's engine: `bin/research rank`. Expected: `TOPICS.proposed.md` is written in this folder, the diff prints, and no warning says a topic was dropped. Then delete `TOPICS.proposed.md` (or accept it). Needs a person: it runs a model through the owner's Claude account, and the owner judges the ranking. — Run by the user 2026-12-12 at 2e77ccb: `bin/research rank` (twice) → `TOPICS.proposed.md` written in the worktree, diff printed, no dropped-topic warning, all 15 inbox topics ranked or merged; Confirmed by the user 2026-12-12: "Yes, looks right". `TOPICS.proposed.md` deleted afterwards.
-- [ ] Ask a question under each runner: `bin/research ask "What should I research next?"`, then `bin/research --runner codex ask "What should I research next?"`. Expected: both answers name items from this repository's `TOPICS.md` and reason from `GOALS.md`. Needs a person: it uses the owner's Claude and Codex accounts, and the owner judges the answers.
+- [x] Ask a question under each runner: `bin/research ask "What should I research next?"`, then `bin/research --runner codex ask "What should I research next?"`. Expected: both answers name items from this repository's `TOPICS.md` and reason from `GOALS.md`. Needs a person: it uses the owner's Claude and Codex accounts, and the owner judges the answers. — Run by the user 2026-12-12 at 2e77ccb: `bin/research ask …` and `bin/research --runner codex ask …` → both named Inbox topics from `TOPICS.md` and reasoned from `GOALS.md`; Confirmed by the user 2026-12-12: "Yes, both look right"
 - [x] Check that Codex can read the engine's procedures from a separate workspace: `bin/research init "$TMPDIR/ws-check"`, then `bin/research --workspace "$TMPDIR/ws-check" --runner codex ask "Quote the first heading and the first step of agents/apply/AGENTS.md exactly."`. Expected: the answer quotes `# Apply` and step 1 ("Read `GOALS.md`, then the video's findings file…") from the engine's file. If Codex says it cannot read the file, its runner in `runners.json` needs an extra-folder setting, which belongs in this pull request. Repeat with `--runner claude` to confirm `--add-dir` works too. Needs a person: it uses the owner's Codex and Claude accounts. — Run by the user 2026-12-12 at 2e77ccb: `bin/research --workspace <fresh init workspace> --runner codex ask …` and `--runner claude ask …` → both answers quoted `# Apply` and step 1 ("Read `GOALS.md`, then the video's findings file in `findings/videos/`.") exactly from the engine's file
 
 ## Post-merge checks
@@ -470,10 +470,11 @@ checks.
 - Review 2026-12-12: pull request kirinmurphy/research_bots#5 was merged into `main` as 53a2a92 before this review; its tree is identical to 2e77ccb. No CI checks reported on the pull request (no workflow).
 - Review 2026-12-12: `python3 -m unittest discover -s tests` → 44 tests OK at 2e77ccb (Python 3.9.6)
 - Review 2026-12-12: Validator pass 1 (fresh-context subagent) at 2e77ccb, covering the CodeRabbit fixes: clean, no blocking or actionable findings
+- Manual: all three Not tested owner checks run by the user at 2e77ccb (see Not tested)
 
 ### Result
 
-- Status: pending
+- Status: complete
 - Reviewed implementation commit: 2e77ccbec1b3cfd05366467ced35f67c56a47133
 - Base commit: 0949179c1296b984047f23c37dca93bdf9d0c5df
 
