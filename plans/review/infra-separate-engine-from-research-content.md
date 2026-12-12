@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: Approve commit 2e77ccb in /plan-review (its pull request already merged into main as 53a2a92), then run /plan-close.
+next_action: Create the public engine repository research-bots (Migration step 3), run roborepo protect there after its first pull request passes CI, then run research where from this repository with the cloned engine; then rerun /plan-close.
 blocked_by: []
 depends_on: []
 related: ["4neaqoaq"]
@@ -472,6 +472,8 @@ checks.
 - Review 2026-12-12: Validator pass 1 (fresh-context subagent) at 2e77ccb, covering the CodeRabbit fixes: clean, no blocking or actionable findings
 - Manual: all three Not tested owner checks run by the user at 2e77ccb (see Not tested)
 - Approval: the user answered "Approve 2e77ccb" in /plan-review on 2026-12-12, after the pull request had merged
+- Close 2026-12-12: `python3 -m unittest discover -s tests` → 44 tests OK at 53a2a92 on `main` (no CI workflow, so no CI result exists for that commit); docs of record (`README.md`, `docs/development.md`, `CHANGELOG.md`, `docs/adr/README.md`, `agents/apply/AGENTS.md`) checked against the landed code; `bin/research --workspace examples/workspace where` lists every file as an engine default
+- Absorbing commit: 53a2a9252930a1e4e64d622496f9f070ccddd072
 
 ### Result
 
