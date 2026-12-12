@@ -2,6 +2,7 @@
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
@@ -16,6 +17,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 TESTS = REPO / "tests"
+TEMPLATE = REPO / "templates" / "workspace"
+EXAMPLE = REPO / "examples" / "workspace"
 
 
 def load_research():
@@ -149,13 +152,32 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(split.splitlines(), ["First point here.", "Second one?", "Yes!", "[music] Third. version 1.5 stays"])
         self.assertTrue(research.check_quotes('Quote: "here. Second one"', split)[0][1])
 
-    def test_map_points_only_to_files_that_exist(self):
-        repo_map = read(REPO / "AGENTS.md")
-        self.assertLessEqual(len(repo_map.splitlines()), 40, "keep the AGENTS.md map short")
-        for path in re.findall(r"`([A-Za-z][\w./-]*)`", repo_map):
-            if "<" in path or not re.search(r"[./]", path) or path in GENERATED_PATHS:
+    def assert_map_points_only_to_files_that_exist(self, map_path, roots, generated=GENERATED_PATHS):
+        text = read(map_path)
+        self.assertLessEqual(len(text.splitlines()), 40, f"keep the {map_path.name} map short")
+        for path in re.findall(r"`([A-Za-z][\w./-]*)`", text):
+            if "<" in path or not re.search(r"[./]", path) or path in generated:
                 continue
-            self.assertTrue((REPO / path).exists(), f"AGENTS.md points to a missing file: {path}")
+            self.assertTrue(roots.resolve(path)[0].exists(), f"{map_path} points to a missing file: {path}")
+
+    def test_map_points_only_to_files_that_exist(self):
+        self.assert_map_points_only_to_files_that_exist(REPO / "AGENTS.md", research.Roots(REPO, REPO))
+
+    def test_template_map_points_only_to_files_a_new_workspace_resolves(self):
+        # Procedure paths resolve to the engine in a new workspace, as `research where` shows.
+        with tempfile.TemporaryDirectory() as work:
+            with redirect_stdout(io.StringIO()):
+                research.init_workspace(work, TEMPLATE)
+            self.assert_map_points_only_to_files_that_exist(
+                Path(work) / "AGENTS.md", research.Roots(REPO, Path(work)), GENERATED_PATHS | {"findings/"})
+
+    def test_example_workspace_matches_the_template_and_its_quotes_check_out(self):
+        for name in ("AGENTS.md", "CLAUDE.md", "research.json"):
+            self.assertEqual(read(EXAMPLE / name), read(TEMPLATE / name), f"examples/workspace/{name} drifted")
+        findings = read(EXAMPLE / "findings/videos/EXAMPLEvid1.md")
+        found, total, _ = research.quote_report(findings, read(EXAMPLE / "sources/transcript_EXAMPLEvid1.txt"))
+        self.assertEqual((found, total), (3, 3))
+        self.assertIn(f"{found} of {total} quotes found", findings)
 
     def test_strip_outer_fence(self):
         self.assertEqual(research.strip_outer_fence("```markdown\n# Topics\n```"), "# Topics")
@@ -174,8 +196,8 @@ class UnitTests(unittest.TestCase):
 class CommandTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        shutil.copytree(REPO / "agents", self.tmp / "agents")
-        shutil.copy(REPO / "TOPICS.md", self.tmp / "TOPICS.md")
+        shutil.copy(TEMPLATE / "TOPICS.md", self.tmp / "TOPICS.md")
+        self.roots = research.Roots(REPO, self.tmp)
         self.answer = self.tmp / "answer.md"
         self.prompt_log = self.tmp / "prompt.txt"
         os.environ["FAKE_AGENT_OUTPUT"] = str(self.answer)
@@ -191,7 +213,7 @@ class CommandTests(unittest.TestCase):
         args = types.SimpleNamespace(runner="fake", **kwargs)
         out = io.StringIO()
         with redirect_stdout(out):
-            func(args, self.tmp, self.config)
+            func(args, self.roots, self.config)
         return out.getvalue()
 
     def test_ingest_writes_findings_checks_quotes_and_fills_inbox(self):
@@ -375,21 +397,106 @@ class CommandTests(unittest.TestCase):
             research.execute = real_execute
         self.assertEqual(seen["cwd"], self.tmp)
         self.assertEqual(seen["argv"], [sys.executable, str(TESTS / "fake_agent.py"),
+                                        "--add-dir", str(REPO / "agents"),
                                         "--add-dir", str(other.resolve()), "--model", "m1"])
-        self.assertIn("You may also read these folders", read(self.prompt_log))
+        prompt = read(self.prompt_log)
+        self.assertTrue(prompt.startswith("Procedure files for this workspace: "))
+        self.assertIn(f"agents/apply/AGENTS.md is {REPO / 'agents/apply/AGENTS.md'}", prompt.splitlines()[0])
+        self.assertIn("You may also read these folders", prompt)
         saved = read(self.tmp / "findings/applied/x.md")
         self.assertIn("via fake (m1): What applies?", saved)
         self.assertIn("Do less.", saved)
 
+    def test_navigate_names_overrides_and_skips_the_engine_folder_when_nothing_comes_from_it(self):
+        fake = self.config["runners"]["fake"]
+        fake["navigate"] = fake["command"] + ["{add_dirs}"]
+        fake["add_dir_flag"] = "--add-dir"
+        write(self.answer, "ok")
+        override = self.tmp / "agents/apply/AGENTS.md"
+        override.parent.mkdir(parents=True)
+        write(override, "# My apply\n")
+        research.run_navigate(self.roots, self.config, "fake", "q")
+        self.assertIn(f"agents/apply/AGENTS.md is {override}", read(self.prompt_log).splitlines()[0])
+
+        seen = {}
+        real_execute = research.execute
+
+        def spy(argv, *rest):
+            seen["argv"] = argv
+            return "ok"
+
+        research.execute = spy
+        try:
+            research.run_navigate(research.Roots(REPO, REPO), self.config, "fake", "q")
+        finally:
+            research.execute = real_execute
+        self.assertNotIn("--add-dir", seen["argv"])
+
+    def test_procedure_override_reaches_the_prompt_instead_of_the_default(self):
+        write(self.answer, EXTRACTOR_ANSWER)
+        override = self.tmp / "agents/extractor/AGENTS.md"
+        override.parent.mkdir(parents=True)
+        write(override, "# My own extractor\n")
+        self.run_cmd(research.cmd_ingest, urls=["abcdefghijk"], refresh=False)
+        prompt = read(self.prompt_log)
+        self.assertIn("# My own extractor", prompt)
+        self.assertNotIn("# Extractor", prompt)
+        self.assertIn("# Shared research rules", prompt)  # RULES.md still comes from the engine
+
+    def test_where_marks_each_file_as_override_or_default(self):
+        override = self.tmp / "agents/RULES.md"
+        override.parent.mkdir(parents=True)
+        write(override, "# Rules\n")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            research.cmd_where(self.roots)
+        lines = {line.split()[0]: line.split()[1:] for line in out.getvalue().splitlines()}
+        self.assertEqual(lines["agents/RULES.md"], ["override", str(override)])
+        self.assertEqual(lines["runners.json"], ["default", str(REPO / "runners.json")])
+        self.assertEqual(lines["agents/extractor/AGENTS.md"][0], "default")
+        self.assertEqual(lines["workspace:"], [str(self.tmp)])
+
+    def test_init_creates_a_workspace_once_and_ingest_works_in_it(self):
+        target = self.tmp / "new" / "ws"
+        out = io.StringIO()
+        with redirect_stdout(out):
+            research.init_workspace(target, TEMPLATE)
+        created = sorted(str(p.relative_to(target)) for p in target.rglob("*") if p.is_file())
+        self.assertEqual(created, [".gitignore", "AGENTS.md", "CLAUDE.md", "GOALS.md", "TOPICS.md", "research.json"])
+        self.assertIn("research ingest <video url>", out.getvalue())
+
+        write(target / "GOALS.md", "# Goals\n\nMine.\n")
+        again = io.StringIO()
+        with redirect_stdout(again):
+            research.init_workspace(target, TEMPLATE)
+        self.assertIn("already a workspace; nothing changed", again.getvalue())
+        self.assertEqual(read(target / "GOALS.md"), "# Goals\n\nMine.\n")
+
+        write(self.answer, EXTRACTOR_ANSWER)
+        self.roots = research.Roots(REPO, target)
+        self.run_cmd(research.cmd_ingest, urls=["abcdefghijk"], refresh=False)
+        self.assertIn("- Durable workflow engines", read(target / "TOPICS.md"))
+
+    def test_init_keeps_existing_files_and_writes_the_marker_last(self):
+        target = self.tmp / "half"
+        target.mkdir()
+        write(target / "GOALS.md", "# Mine\n")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            research.init_workspace(target, TEMPLATE)
+        self.assertEqual(read(target / "GOALS.md"), "# Mine\n")
+        self.assertIn("kept   GOALS.md", out.getvalue())
+        self.assertTrue(out.getvalue().split("\n\n")[0].splitlines()[-1].endswith("research.json"))
+
     def test_ask_requires_a_navigate_command(self):
         with self.assertRaises(research.ResearchError) as caught:
-            research.run_navigate(self.tmp, self.config, "fake", "q")
+            research.run_navigate(self.roots, self.config, "fake", "q")
         self.assertIn("no 'navigate' command", str(caught.exception))
 
     def test_failing_runner_reports_its_error(self):
         self.config["runners"]["fake"]["command"] = [sys.executable, "-c", "import sys; sys.exit('boom')"]
         with self.assertRaises(research.ResearchError) as caught:
-            research.run_agent(self.tmp, self.config, "fake", "extractor", "x")
+            research.run_agent(self.roots, self.config, "fake", "extractor", "x")
         self.assertIn("boom", str(caught.exception))
 
     def test_runner_timeout_is_a_research_error(self):
@@ -398,10 +505,92 @@ class CommandTests(unittest.TestCase):
         research.AGENT_TIMEOUT_SECONDS = 0.2
         try:
             with self.assertRaises(research.ResearchError) as caught:
-                research.run_agent(self.tmp, self.config, "fake", "extractor", "x")
+                research.run_agent(self.roots, self.config, "fake", "extractor", "x")
         finally:
             research.AGENT_TIMEOUT_SECONDS = original
         self.assertIn("timed out", str(caught.exception))
+
+
+class WorkspaceLookupTests(unittest.TestCase):
+    """Run the real script, as a user would, to check which folder it uses."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.answer = self.tmp / "answer.md"
+        write(self.answer, "# Topics\n\n## Ranked\n\n## Inbox\n\n## Done\n")
+        self.outside = self.tmp / "outside"
+        self.outside.mkdir()
+        self.engine_proposal = (REPO / "TOPICS.proposed.md").exists()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        self.assertEqual((REPO / "TOPICS.proposed.md").exists(), self.engine_proposal,
+                         "a workspace run wrote into the engine folder")
+
+    def make_workspace(self, name):
+        folder = self.tmp / name
+        with redirect_stdout(io.StringIO()):
+            research.init_workspace(folder, TEMPLATE)
+        # A runner the engine's runners.json does not have, made the default.
+        write(folder / "runners.json", json.dumps({"default_runner": "fake", "runners": {"fake": {
+            "command": [sys.executable, str(TESTS / "fake_agent.py")], "models": {"default": "m1"}}}}))
+        return folder
+
+    def research(self, *args, cwd, **env):
+        clean = {k: v for k, v in os.environ.items() if k not in ("RESEARCH_WORKSPACE", "RESEARCH_ROOT", "RUNNER")}
+        clean.update(FAKE_AGENT_OUTPUT=str(self.answer), **env)
+        clean.pop("FAKE_AGENT_PROMPT_LOG", None)
+        return subprocess.run([sys.executable, str(REPO / "bin" / "research"), *args],
+                              cwd=cwd, env=clean, capture_output=True, text=True)
+
+    def assert_ranked_in(self, workspace, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((workspace / "TOPICS.proposed.md").exists())
+
+    def test_workspace_by_flag_uses_its_runners_json(self):
+        ws = self.make_workspace("ws")
+        self.assert_ranked_in(ws, self.research("--workspace", str(ws), "rank", cwd=self.outside))
+
+    def test_workspace_by_environment(self):
+        ws = self.make_workspace("ws")
+        self.assert_ranked_in(ws, self.research("rank", cwd=self.outside, RESEARCH_WORKSPACE=str(ws)))
+
+    def test_workspace_by_walking_up_from_a_subfolder(self):
+        ws = self.make_workspace("ws")
+        sub = ws / "findings" / "videos"
+        sub.mkdir(parents=True)
+        self.assert_ranked_in(ws, self.research("rank", cwd=sub))
+
+    def test_flag_wins_over_environment(self):
+        flagged, env = self.make_workspace("flagged"), self.make_workspace("env")
+        self.assert_ranked_in(flagged, self.research("--workspace", str(flagged), "rank", cwd=self.outside,
+                                                     RESEARCH_WORKSPACE=str(env)))
+        self.assertFalse((env / "TOPICS.proposed.md").exists())
+
+    def test_no_workspace_stops_with_the_init_hint_and_writes_nothing(self):
+        result = self.research("rank", cwd=self.outside)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error: no workspace found; run bin/research init <folder> or pass --workspace", result.stderr)
+        self.assertEqual(list(self.outside.iterdir()), [])
+
+    def test_a_folder_without_research_json_is_refused(self):
+        result = self.research("--workspace", str(self.outside), "rank", cwd=self.outside)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not a workspace (no research.json)", result.stderr)
+        self.assertEqual(list(self.outside.iterdir()), [])
+
+    def test_research_root_no_longer_chooses_the_folder(self):
+        ignored, ws = self.make_workspace("ignored"), self.make_workspace("ws")
+        self.assert_ranked_in(ws, self.research("rank", cwd=ws, RESEARCH_ROOT=str(ignored)))
+        self.assertFalse((ignored / "TOPICS.proposed.md").exists())
+
+    def test_init_and_where_through_the_script(self):
+        target = self.tmp / "fresh"
+        self.assertEqual(self.research("init", str(target), cwd=self.outside).returncode, 0)
+        where = self.research("where", cwd=target)
+        self.assertEqual(where.returncode, 0, where.stderr)
+        self.assertIn(f"workspace: {target}", where.stdout)
+        self.assertNotIn("override", where.stdout)
 
 
 if __name__ == "__main__":
