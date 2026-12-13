@@ -1,6 +1,6 @@
 ---
 id: v0m2qogb
-next_action: Create the public engine repository research-bots (Migration step 3), run roborepo protect there after its first pull request passes CI, then run research where from this repository with the cloned engine; then rerun /plan-close.
+next_action:
 blocked_by: []
 depends_on: []
 related: ["4neaqoaq"]
